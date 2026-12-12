@@ -32,7 +32,6 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
 
       - run: npm ci
       - name: 建置網頁（靜態檔案）
@@ -46,6 +45,7 @@ jobs:
         env:
           VERSION_CODE: ${{ github.run_number }}
         run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk ../taiwan-trip-planner.apk
