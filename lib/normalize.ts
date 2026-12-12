@@ -37,6 +37,25 @@ const list = (v: unknown): string[] => {
   return str(v).split(/[、,，]/).map((s) => s.trim()).filter(Boolean);
 };
 
+/** IsAccessibleForFree 依標準是布林（0/1），實際資料可能是數字、字串或布林 */
+const isFree = (v: unknown): true | undefined => (v === true || v === 1 || v === "1" || v === "true" ? true : undefined);
+
+/** 觀光署的分類是數字代碼，代碼表尚未取得前先不顯示數字，避免畫面出現「109」這種分類 */
+const readableClasses = (v: unknown): string[] => list(v).filter((c) => !/^\d+$/.test(c));
+
+/** 從 ServiceTimes（結構化開放時段）組出「HH:MM-HH:MM」，沒有就用文字說明 */
+function openHoursOf(r: Raw): string | undefined {
+  const text = str(r.ServiceTimeInfo);
+  const times = Array.isArray(r.ServiceTimes) ? (r.ServiceTimes as Raw[]) : r.ServiceTimes ? [r.ServiceTimes as Raw] : [];
+  const t = times.find((x) => x && x.StartTime && x.EndTime);
+  if (t) {
+    const hhmm = (x: unknown) => str(x).slice(0, 5);
+    const range = `${hhmm(t.StartTime)}-${hhmm(t.EndTime)}`;
+    return text && !text.includes(range) ? `${range}（${text}）` : range;
+  }
+  return text || undefined;
+}
+
 const stripHtml = (s: string) => s.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
 
 function addressOf(v: unknown): string {
@@ -83,8 +102,8 @@ export function fromTourismEvent(r: Raw): Place | null {
     lon,
     start: str(r.StartDateTime) || undefined,
     end: str(r.EndDateTime) || undefined,
-    categories: list(r.EventClasses),
-    free: r.IsAccessibleForFree === true || r.IsAccessibleForFree === "true" ? true : undefined,
+    categories: readableClasses(r.EventClasses),
+    free: isFree(r.IsAccessibleForFree),
     image: first(r.Images, (x) => str((x as Raw)?.URL ?? x)) || undefined,
     url: str(r.WebsiteURL) || undefined,
   };
@@ -106,9 +125,9 @@ export function fromTourismSpot(r: Raw): Place | null {
     address,
     lat,
     lon,
-    openHours: str(r.ServiceTimeInfo) || undefined,
-    categories: list(r.AttractionClasses),
-    free: r.IsAccessibleForFree === true || r.IsAccessibleForFree === "true" ? true : undefined,
+    openHours: openHoursOf(r),
+    categories: readableClasses(r.AttractionClasses),
+    free: isFree(r.IsAccessibleForFree),
     image: first(r.Images, (x) => str((x as Raw)?.URL ?? x)) || undefined,
     url: str(r.WebsiteURL) || undefined,
     visitMinutes: Number.isFinite(visit) && visit > 0 ? visit : undefined,

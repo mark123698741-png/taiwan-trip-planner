@@ -62,3 +62,14 @@ test("行程空檔會推薦順路景點", () => {
   const s = suggestForGaps({ plan, placesById: byId, origin, dayStart: 540, candidates: [spot, far], mode: "driving" });
   assert.deepEqual(s.map((x) => x.place.id), ["中間景點"]);
 });
+
+test("景點：結構化開放時段、免費旗標、數字分類代碼不顯示", () => {
+  const p = fromTourismSpot({
+    AttractionID: "A1", AttractionName: "公園", PositionLat: 25.03, PositionLon: 121.5, PostalAddress: { City: "臺北市" },
+    ServiceTimeInfo: "每日開放", ServiceTimes: [{ StartTime: "08:00:00", EndTime: "17:30:00" }],
+    IsAccessibleForFree: 1, AttractionClasses: ["1", "12"],
+  })!;
+  assert.equal(p.openHours, "08:00-17:30（每日開放）");
+  assert.equal(p.free, true);
+  assert.deepEqual(p.categories, []);
+});
