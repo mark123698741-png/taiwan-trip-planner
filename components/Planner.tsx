@@ -51,6 +51,8 @@ export default function Planner() {
   const [matrixSource, setMatrixSource] = useState("");
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<Place | null>(null);
+  /** 手機版底部分頁；桌機版三欄同時顯示，不受影響 */
+  const [pane, setPane] = useState<"list" | "map" | "trip">("list");
 
   // 載入資料
   useEffect(() => {
@@ -200,7 +202,7 @@ export default function Planner() {
         <input placeholder="搜尋名稱或地址" value={query} onChange={(e) => setQuery(e.target.value)} />
       </section>
 
-      <main>
+      <main data-pane={pane}>
         <aside className="list">
           <div className="tabs">
             <button className={tab === "event" ? "on" : ""} onClick={() => { setTab("event"); setCategory(""); }}>
@@ -221,7 +223,7 @@ export default function Planner() {
           {data && listed.length === 0 && <p className="muted">這一天在{county}沒有符合條件的{tab === "event" ? "活動" : "景點"}。</p>}
           <ul>
             {listed.map((p) => (
-              <li key={p.id} className={selected?.id === p.id ? "sel" : ""} onClick={() => setSelected(p)}>
+              <li key={p.id} className={selected?.id === p.id ? "sel" : ""} onClick={() => { setSelected(p); setPane("map"); }}>
                 <div className="name">{p.name}</div>
                 <div className="meta">
                   {p.kind === "event" ? `${p.start?.slice(0, 10) ?? ""} ～ ${p.end?.slice(0, 10) ?? ""}` : p.openHours ?? "開放時間請洽官網"}
@@ -339,6 +341,13 @@ export default function Planner() {
           </div>
         </aside>
       </main>
+      <nav className="bottom-nav">
+        <button className={pane === "list" ? "on" : ""} onClick={() => setPane("list")}>📋<span>找活動</span></button>
+        <button className={pane === "map" ? "on" : ""} onClick={() => setPane("map")}>🗺️<span>地圖</span></button>
+        <button className={pane === "trip" ? "on" : ""} onClick={() => setPane("trip")}>
+          🧭<span>我的行程{trip.length ? `（${trip.length}）` : ""}</span>
+        </button>
+      </nav>
       <footer className="muted">
         資料來源：交通部觀光署觀光資訊資料庫、文化部藝文活動（政府資料開放授權條款第 1 版）．地圖 © OpenStreetMap 貢獻者
       </footer>
