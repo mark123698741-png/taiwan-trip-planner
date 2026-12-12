@@ -1,0 +1,61 @@
+export type PlaceKind = "event" | "spot";
+
+export type PlaceSource = "tourism-event" | "culture-event" | "tourism-spot" | "sample";
+
+/** 統一後的活動／景點格式，前端與行程引擎都只認這個格式。 */
+export interface Place {
+  id: string;
+  source: PlaceSource;
+  kind: PlaceKind;
+  name: string;
+  description: string;
+  county: string;
+  address: string;
+  lat: number;
+  lon: number;
+  /** 活動開始與結束（ISO 字串，景點沒有） */
+  start?: string;
+  end?: string;
+  /** 原始的開放時間文字，例如「09:00-17:00」 */
+  openHours?: string;
+  categories: string[];
+  free?: boolean;
+  image?: string;
+  url?: string;
+  /** 建議停留分鐘數 */
+  visitMinutes?: number;
+}
+
+export type TravelMode = "driving" | "walking" | "cycling";
+
+/** 行程中的一站，時間一律以「當天 0 點起算的分鐘數」表示 */
+export interface Stop {
+  id: string;
+  lat: number;
+  lon: number;
+  stay: number;
+  open: number;
+  close: number;
+}
+
+export interface ScheduledStop {
+  id: string;
+  arrive: number;
+  start: number;
+  end: number;
+  wait: number;
+  /** 超過關門時間的分鐘數，0 代表準時 */
+  late: number;
+  travelFromPrev: number;
+}
+
+export interface Plan {
+  order: string[];
+  schedule: ScheduledStop[];
+  totalTravel: number;
+  finish: number;
+  totalLate: number;
+}
+
+/** matrix[i][j] = 第 i 點到第 j 點的交通分鐘數；第 0 點是出發地 */
+export type Matrix = number[][];

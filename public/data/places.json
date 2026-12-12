@@ -1,0 +1,19 @@
+{
+  "updatedAt": "2026-12-12T00:00:00Z",
+  "sample": true,
+  "places": [
+    {"id":"s-1","source":"sample","kind":"spot","name":"國立故宮博物院","description":"收藏大量中華文物的博物館。","county":"臺北市","address":"臺北市士林區至善路二段221號","lat":25.1024,"lon":121.5485,"openHours":"09:00-17:00","categories":["博物館","文化"],"visitMinutes":120},
+    {"id":"s-2","source":"sample","kind":"spot","name":"臺北101觀景台","description":"可俯瞰臺北市景的觀景台。","county":"臺北市","address":"臺北市信義區信義路五段7號","lat":25.0339,"lon":121.5645,"openHours":"10:00-21:00","categories":["地標","都會"],"visitMinutes":60},
+    {"id":"s-3","source":"sample","kind":"spot","name":"中正紀念堂","description":"大型紀念建築與廣場。","county":"臺北市","address":"臺北市中正區中山南路21號","lat":25.0346,"lon":121.5218,"openHours":"09:00-18:00","categories":["古蹟","文化"],"visitMinutes":45},
+    {"id":"s-4","source":"sample","kind":"spot","name":"龍山寺","description":"萬華地區歷史悠久的寺廟。","county":"臺北市","address":"臺北市萬華區廣州街211號","lat":25.0372,"lon":121.4999,"openHours":"06:00-22:00","categories":["古蹟","宗教"],"visitMinutes":40},
+    {"id":"s-5","source":"sample","kind":"spot","name":"士林夜市","description":"臺北規模最大的夜市之一。","county":"臺北市","address":"臺北市士林區基河路101號","lat":25.0881,"lon":121.5241,"openHours":"16:00-24:00","categories":["夜市","美食"],"visitMinutes":90},
+    {"id":"s-6","source":"sample","kind":"spot","name":"華山1914文化創意產業園區","description":"由舊酒廠改建的文創園區。","county":"臺北市","address":"臺北市中正區八德路一段1號","lat":25.0441,"lon":121.5294,"openHours":"09:30-21:00","categories":["文創","親子"],"visitMinutes":60},
+    {"id":"s-7","source":"sample","kind":"spot","name":"大稻埕碼頭","description":"淡水河畔看夕陽的好地方。","county":"臺北市","address":"臺北市大同區民生西路底","lat":25.0563,"lon":121.5085,"categories":["河岸","自然"],"visitMinutes":45},
+    {"id":"s-8","source":"sample","kind":"spot","name":"赤崁樓","description":"臺南著名古蹟。","county":"臺南市","address":"臺南市中西區民族路二段212號","lat":22.9975,"lon":120.2025,"openHours":"08:30-21:30","categories":["古蹟","文化"],"visitMinutes":45},
+    {"id":"s-9","source":"sample","kind":"spot","name":"安平古堡","description":"臺灣最早的城堡遺址。","county":"臺南市","address":"臺南市安平區國勝路82號","lat":23.0016,"lon":120.1606,"openHours":"08:30-17:30","categories":["古蹟","文化"],"visitMinutes":60},
+    {"id":"e-1","source":"sample","kind":"event","name":"【範例】週末手作市集","description":"範例活動，用來展示功能，並非真實活動。","county":"臺北市","address":"臺北市中正區八德路一段1號","lat":25.0443,"lon":121.5290,"start":"2026-12-01T11:00","end":"2026-12-31T19:00","categories":["市集"],"free":true,"visitMinutes":60},
+    {"id":"e-2","source":"sample","kind":"event","name":"【範例】河岸夜間音樂會","description":"範例活動，用來展示功能，並非真實活動。","county":"臺北市","address":"臺北市大同區民生西路底","lat":25.0560,"lon":121.5088,"start":"2026-12-01T18:30","end":"2026-12-31T20:30","categories":["音樂"],"free":true,"visitMinutes":90},
+    {"id":"e-3","source":"sample","kind":"event","name":"【範例】文物特展","description":"範例活動，用來展示功能，並非真實活動。","county":"臺北市","address":"臺北市士林區至善路二段221號","lat":25.1022,"lon":121.5489,"start":"2026-11-01T09:00","end":"2027-02-28T17:00","categories":["展覽"],"visitMinutes":90},
+    {"id":"e-4","source":"sample","kind":"event","name":"【範例】古都燈會","description":"範例活動，用來展示功能，並非真實活動。","county":"臺南市","address":"臺南市中西區民族路二段212號","lat":22.9978,"lon":120.2030,"start":"2026-12-10T18:00","end":"2027-01-10T22:00","categories":["節慶"],"free":true,"visitMinutes":60}
+  ]
+}

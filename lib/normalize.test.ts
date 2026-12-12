@@ -1,0 +1,64 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { dedupe, findRecords, fromCultureEvent, fromTourismEvent, fromTourismSpot } from "./normalize.ts";
+import { suggestForGaps } from "./suggest.ts";
+import { optimize } from "./optimizer.ts";
+import { estimateMatrix } from "./geo.ts";
+import { toStop } from "./windows.ts";
+import type { Place } from "./types.ts";
+
+test("在巢狀 JSON 中找到紀錄陣列", () => {
+  const raw = { Events: { Event: [{ EventName: "A" }] } };
+  assert.equal(findRecords(raw, "EventName").length, 1);
+});
+
+test("觀光署活動轉換：縣市與「台」→「臺」", () => {
+  const p = fromTourismEvent({
+    EventID: "E1", EventName: "燈會", Description: "<p>好看</p>", PositionLat: "22.99", PositionLon: "120.2",
+    LocatedCities: "台南市", PostalAddress: { City: "臺南市", StreetAddress: "民族路" },
+    StartDateTime: "2026-12-10T18:00:00+08:00", EndDateTime: "2027-01-10T22:00:00+08:00",
+  });
+  assert.equal(p?.county, "臺南市");
+  assert.equal(p?.description, "好看");
+  assert.equal(p?.kind, "event");
+});
+
+test("座標不在臺灣範圍的資料會被略過", () => {
+  assert.equal(fromTourismSpot({ AttractionID: "X", AttractionName: "X", PositionLat: 0, PositionLon: 0 }), null);
+});
+
+test("文化部活動每個場次各自一筆", () => {
+  const r = fromCultureEvent({
+    UID: "u1", title: "音樂會", category: "1",
+    showInfo: [
+      { time: "2026/12/20 19:30:00", endTime: "2026/12/20 21:00:00", location: "臺北市中正區中山南路21-1號", locationName: "國家音樂廳", latitude: "25.0333", longitude: "121.5185", onSales: "Y" },
+      { time: "2026/12/21 19:30:00", location: "高雄市", latitude: "", longitude: "" },
+    ],
+  });
+  assert.equal(r.length, 1);
+  assert.equal(r[0].county, "臺北市");
+  assert.equal(r[0].start, "2026-12-20T19:30:00");
+});
+
+test("重複活動會被合併", () => {
+  const a = fromTourismEvent({ EventID: "1", EventName: "市集", PositionLat: 25.04, PositionLon: 121.5, LocatedCities: "臺北市", StartDateTime: "2026-12-12T10:00" })!;
+  const b = { ...a, id: "ce-x", source: "culture-event" as const };
+  assert.equal(dedupe([a, b]).length, 1);
+});
+
+test("行程空檔會推薦順路景點", () => {
+  const mk = (id: string, kind: "event" | "spot", lat: number, lon: number, extra: Partial<Place> = {}): Place => ({
+    id, source: "sample", kind, name: id, description: "", county: "臺北市", address: "", lat, lon, categories: [], ...extra,
+  });
+  const morning = mk("早上活動", "event", 25.03, 121.52, { start: "2026-12-12T09:00", end: "2026-12-12T10:00" });
+  const evening = mk("晚上活動", "event", 25.05, 121.52, { start: "2026-12-12T15:00", end: "2026-12-12T17:00" });
+  const spot = mk("中間景點", "spot", 25.04, 121.52, { openHours: "08:00-18:00", visitMinutes: 60 });
+  const far = mk("很遠的景點", "spot", 24.5, 121.0);
+  const origin: [number, number] = [25.03, 121.52];
+  const stops = [toStop(morning, 60), toStop(evening, 60)];
+  const pts = [origin, ...stops.map((s) => [s.lat, s.lon] as [number, number])];
+  const plan = optimize(stops, estimateMatrix(pts, "driving"), 9 * 60);
+  const byId = new Map([morning, evening, spot, far].map((p) => [p.id, p]));
+  const s = suggestForGaps({ plan, placesById: byId, origin, dayStart: 540, candidates: [spot, far], mode: "driving" });
+  assert.deepEqual(s.map((x) => x.place.id), ["中間景點"]);
+});
