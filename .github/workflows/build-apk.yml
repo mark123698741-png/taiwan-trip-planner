@@ -1,0 +1,66 @@
+name: 建置 Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  # 每日資料匯入完成後，自動用最新資料重新打包
+  workflow_run:
+    workflows: ["每日匯入活動與景點資料"]
+    types: [completed]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+
+      - run: npm ci
+      - name: 建置網頁（靜態檔案）
+        run: npm run build
+        env:
+          NEXT_PUBLIC_ORS_API_KEY: ${{ secrets.ORS_API_KEY }}
+      - name: 同步到 Android 專案
+        run: npx cap sync android
+      - name: 打包 APK
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../taiwan-trip-planner.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: taiwan-trip-planner-apk
+          path: taiwan-trip-planner.apk
+
+      - name: 發佈到 Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.${{ github.run_number }}"
+          gh release create "$TAG" taiwan-trip-planner.apk \
+            --title "全台活動行程 $TAG" \
+            --notes "資料更新時間：$(node -e 'console.log(require("./public/data/places.json").updatedAt)')。下載 taiwan-trip-planner.apk 安裝到 Android 手機。" \
+            --latest

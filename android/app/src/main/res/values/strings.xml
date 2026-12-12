@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">全台活動行程</string>
+    <string name="title_activity_main">全台活動行程</string>
+    <string name="package_name">tw.tripplanner.app</string>
+    <string name="custom_url_scheme">tw.tripplanner.app</string>
+</resources>

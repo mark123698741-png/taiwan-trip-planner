@@ -3,11 +3,11 @@
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import { COUNTIES } from "@/lib/counties";
-import { estimateMatrix } from "@/lib/geo";
+import { getMatrix } from "@/lib/matrix";
 import { optimize } from "@/lib/optimizer";
 import { nearbySpots, suggestForGaps, type GapSuggestion } from "@/lib/suggest";
 import { fmt, parseHHMM } from "@/lib/time";
-import type { Matrix, Place, Plan, TravelMode } from "@/lib/types";
+import type { Place, Plan, TravelMode } from "@/lib/types";
 import { isOnDate, toStop, windowFor } from "@/lib/windows";
 
 const MapView = dynamic(() => import("./MapView"), { ssr: false, loading: () => <div className="map">地圖載入中…</div> });
@@ -56,7 +56,7 @@ export default function Planner() {
 
   // 載入資料
   useEffect(() => {
-    fetch("/data/places.json")
+    fetch("data/places.json")
       .then((r) => r.json())
       .then(setData)
       .catch(() => setData({ updatedAt: "", sample: true, places: [] }));
@@ -126,30 +126,12 @@ export default function Planner() {
     setPlan(null);
   };
 
-  async function getMatrix(points: [number, number][]): Promise<Matrix> {
-    try {
-      const res = await fetch("/api/matrix", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ points, mode }),
-      });
-      const j = await res.json();
-      if (j.matrix) {
-        setMatrixSource("OpenRouteService 路線時間");
-        return j.matrix;
-      }
-    } catch {
-      /* 改用估算 */
-    }
-    setMatrixSource("直線距離估算（設定 ORS_API_KEY 可改用實際路線時間）");
-    return estimateMatrix(points, mode);
-  }
-
   async function runOptimize() {
     if (!tripPlaces.length) return;
     setBusy(true);
     const stops = trip.filter((t) => byId.has(t.id)).map((t) => toStop(byId.get(t.id)!, t.stay));
-    const matrix = await getMatrix([origin, ...stops.map((s) => [s.lat, s.lon] as [number, number])]);
+    const { matrix, source } = await getMatrix([origin, ...stops.map((s) => [s.lat, s.lon] as [number, number])], mode);
+    setMatrixSource(source === "openrouteservice" ? "OpenRouteService 路線時間" : "直線距離估算");
     const result = optimize(stops, matrix, parseHHMM(startTime) ?? 540);
     setPlan(result);
     setTrip(result.order.map((id) => trip.find((t) => t.id === id)!));
@@ -171,10 +153,19 @@ export default function Planner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan, data, inCounty, mode, startTime]);
 
+  /** 分享：用手機的分享選單送出文字版行程（LINE、訊息等） */
   const share = async () => {
-    const url = `${location.origin}${location.pathname}#trip=${encodeURIComponent(JSON.stringify(snapshot))}`;
-    await navigator.clipboard?.writeText(url).catch(() => undefined);
-    alert("已複製行程連結");
+    const lines = trip.map((t, i) => {
+      const p = byId.get(t.id);
+      const s = plan?.schedule.find((x) => x.id === t.id);
+      return `${i + 1}. ${s ? `${fmt(s.start)}–${fmt(s.end)} ` : ""}${p?.name ?? ""}${p?.address ? `（${p.address}）` : ""}`;
+    });
+    const text = `我的行程 ${date}（${county}）\n${lines.join("\n")}`;
+    if (navigator.share) await navigator.share({ title: "我的行程", text }).catch(() => undefined);
+    else {
+      await navigator.clipboard?.writeText(text).catch(() => undefined);
+      alert("已複製行程文字");
+    }
   };
 
   const locate = () =>
@@ -190,7 +181,7 @@ export default function Planner() {
     <div className="app">
       <header>
         <h1>全台活動行程規劃</h1>
-        {data?.sample && <span className="badge warn">目前顯示範例資料，執行 npm run import-data 匯入真實資料</span>}
+        {data?.sample && <span className="badge warn">目前顯示範例資料</span>}
         {data && !data.sample && <span className="badge">資料更新：{new Date(data.updatedAt).toLocaleString("zh-TW")}</span>}
       </header>
 
@@ -336,7 +327,7 @@ export default function Planner() {
             </div>
           )}
           <div className="row">
-            <button disabled={!trip.length} onClick={share}>分享行程連結</button>
+            <button disabled={!trip.length} onClick={share}>分享行程</button>
             <button disabled={!trip.length} onClick={() => { setTrip([]); setPlan(null); }}>清空</button>
           </div>
         </aside>
