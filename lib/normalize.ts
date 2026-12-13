@@ -40,6 +40,28 @@ const list = (v: unknown): string[] => {
 /** IsAccessibleForFree 依標準是布林（0/1），實際資料可能是數字、字串或布林 */
 const isFree = (v: unknown): true | undefined => (v === true || v === 1 || v === "1" || v === "true" ? true : undefined);
 
+/** 代表「入場不用錢」的說法（不含「65歲以上免費」這類只對特定身分免費的說法） */
+const FREE_ENTRY =
+  /免費(入場|參觀|入園|開放|進入)|(免|無)門票|門票免費|無票價|不收(取)?(任何)?費用|不收費|免收費|免購票|無須購票|不需(購票|門票)|票價\s*[:：]?\s*免費|均為免費|自由(參觀|進出|入園)/;
+/** 有這些字代表要付門票（即使同時寫了某些身分免費） */
+const PAID = /全票|票價\s*[:：]?\s*\$?\d|門票\s*(每人)?\s*\$?\d|入(園|場|廠)(費|券|票)\s*[:：]?\s*(NT)?\$?\d|每人\s*\$?\d+\s*元|^收費/;
+
+/**
+ * 判斷是否免費入場：
+ * 1. 資料的免費旗標（IsAccessibleForFree）
+ * 2. 門票說明寫「免費入場／免門票／無」等，且沒有寫全票、票價金額
+ * 3. 沒有門票說明時，看簡介是否明確寫免費入場且沒有票價
+ */
+export function detectFree(flag: unknown, feeInfo: string, description = ""): true | undefined {
+  if (isFree(flag)) return true;
+  const fee = feeInfo.trim();
+  if (fee) {
+    if (/^(無|免費|0元?)[。.]?$/.test(fee)) return true;
+    return FREE_ENTRY.test(fee) && !PAID.test(fee) ? true : undefined;
+  }
+  return FREE_ENTRY.test(description) && !PAID.test(description) && !/\d+\s*元/.test(description) ? true : undefined;
+}
+
 /** 觀光署的分類是數字代碼，代碼表尚未取得前先不顯示數字，避免畫面出現「109」這種分類 */
 const readableClasses = (v: unknown): string[] => list(v).filter((c) => !/^\d+$/.test(c));
 
@@ -103,7 +125,7 @@ export function fromTourismEvent(r: Raw): Place | null {
     start: str(r.StartDateTime) || undefined,
     end: str(r.EndDateTime) || undefined,
     categories: readableClasses(r.EventClasses),
-    free: isFree(r.IsAccessibleForFree),
+    free: detectFree(r.IsAccessibleForFree, str(r.FeeInfo), stripHtml(str(r.Description))),
     feeInfo: str(r.FeeInfo).slice(0, 300) || undefined,
     image: first(r.Images, (x) => str((x as Raw)?.URL ?? x)) || undefined,
     url: str(r.WebsiteURL) || undefined,
@@ -128,7 +150,7 @@ export function fromTourismSpot(r: Raw): Place | null {
     lon,
     openHours: openHoursOf(r),
     categories: readableClasses(r.AttractionClasses),
-    free: isFree(r.IsAccessibleForFree),
+    free: detectFree(r.IsAccessibleForFree, str(r.FeeInfo), stripHtml(str(r.Description))),
     feeInfo: str(r.FeeInfo).slice(0, 300) || undefined,
     image: first(r.Images, (x) => str((x as Raw)?.URL ?? x)) || undefined,
     url: str(r.WebsiteURL) || undefined,

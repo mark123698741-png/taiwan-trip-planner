@@ -82,3 +82,21 @@ test("Google 評價連結：景點搜名稱，活動搜場地", async () => {
   const ev = googleReviewsUrl({ ...base, id: "e", kind: "event", name: "音樂會", county: "臺北市", address: "國家音樂廳．臺北市中正區中山南路21-1號" });
   assert.ok(decodeURIComponent(ev).endsWith("query=國家音樂廳"));
 });
+
+test("免費判斷：門票說明寫免費入場才算，只有特定身分免費不算", async () => {
+  const { detectFree } = await import("./normalize.ts");
+  const yes = ["免費入場", "免費參觀，餐飲另計", "無", "免門票", "入園免門票", "參觀紀念館一律不收取費用", "票價 ：免費", "本館各樓層均為免費參觀。", "館內免費參觀，導覽清潔費30元"];
+  const no = [
+    "全票：80元；優待票：50元，免費身分：年滿65歲以上者",
+    "入園費用:100元/人",
+    "門票每人100元，可全額抵用消費",
+    "開放場域為免費。展區需買門票。全票199元",
+    "收費入園",
+    "詳細參觀訊息請逕洽廠商網站說明",
+  ];
+  for (const t of yes) assert.equal(detectFree(undefined, t), true, t);
+  for (const t of no) assert.equal(detectFree(undefined, t), undefined, t);
+  assert.equal(detectFree(1, ""), true);
+  assert.equal(detectFree(undefined, "", "園區開放民眾免費參觀，是散步的好去處"), true);
+  assert.equal(detectFree(undefined, "", "6歲以下免費，全票150元"), undefined);
+});

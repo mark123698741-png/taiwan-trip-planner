@@ -241,6 +241,11 @@ export default function Planner() {
               <p className="meta">{selected.address}</p>
               {selected.kind === "event" && <p className="meta">{selected.start?.replace("T", " ")} ～ {selected.end?.replace("T", " ")}</p>}
               {selected.openHours && <p className="meta">開放時間：{selected.openHours}</p>}
+              <p className="meta">
+                門票：{selected.free ? "免費" : ""}
+                {selected.feeInfo && !(selected.free && /^免費/.test(selected.feeInfo)) ? `${selected.free ? "（" : ""}${selected.feeInfo}${selected.free ? "）" : ""}` : ""}
+                {!selected.free && !selected.feeInfo && "資料未提供，請洽官網"}
+              </p>
               <p>{selected.description}</p>
               <div className="row">
                 <button className="review-btn" onClick={() => openExternal(googleReviewsUrl(selected))}>{reviewLabel(selected)}</button>
