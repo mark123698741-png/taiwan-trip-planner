@@ -109,3 +109,11 @@ test("需付費判斷", async () => {
   assert.equal(detectPaid("", undefined), undefined);
   assert.equal(detectPaid("館內免費參觀，導覽清潔費30元", true), undefined);
 });
+
+test("網友推薦連結：Instagram 標籤去掉符號", async () => {
+  const { socialLinks } = await import("./links.ts");
+  const l = socialLinks({ id: "s", source: "sample", kind: "spot", name: "大稻埕碼頭_大稻埕碼頭貨櫃市集", description: "", county: "臺北市", address: "", lat: 25, lon: 121.5, categories: [] });
+  assert.equal(decodeURIComponent(l[0].url), "https://www.instagram.com/explore/tags/大稻埕碼頭大稻埕碼頭貨櫃市集/");
+  assert.ok(decodeURIComponent(l[1].url).includes("大稻埕碼頭 大稻埕碼頭貨櫃市集 臺北市 心得 推薦"));
+  assert.ok(l[2].url.startsWith("https://www.youtube.com/results?search_query="));
+});

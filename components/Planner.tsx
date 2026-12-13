@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import { COUNTIES } from "@/lib/counties";
 import { getMatrix } from "@/lib/matrix";
-import { googleReviewsUrl, openExternal, reviewLabel } from "@/lib/links";
+import { googleReviewsUrl, openExternal, reviewLabel, socialLinks } from "@/lib/links";
 import { optimize } from "@/lib/optimizer";
 import { nearbySpots, suggestForGaps, type GapSuggestion } from "@/lib/suggest";
 import { fmt, parseHHMM } from "@/lib/time";
@@ -256,6 +256,12 @@ export default function Planner() {
               <div className="row">
                 <button className="review-btn" onClick={() => openExternal(googleReviewsUrl(selected))}>{reviewLabel(selected)}</button>
                 {selected.url && <button onClick={() => openExternal(selected.url!)}>官方網站</button>}
+              </div>
+              <h4>看網友推薦</h4>
+              <div className="row">
+                {socialLinks(selected).map((l) => (
+                  <button key={l.label} onClick={() => openExternal(l.url)}>{l.label}</button>
+                ))}
               </div>
               <button disabled={inTrip(selected.id)} onClick={() => add(selected)}>{inTrip(selected.id) ? "已加入" : "＋ 加入行程"}</button>
               {(() => {

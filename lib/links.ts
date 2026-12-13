@@ -19,3 +19,20 @@ export function openExternal(url: string) {
   if (typeof window !== "undefined" && "Capacitor" in window) window.location.href = url;
   else window.open(url, "_blank", "noopener");
 }
+
+/** 搜尋用的名稱：去掉「_」後的子名稱與括號，例如「大稻埕碼頭_貨櫃市集」→「大稻埕碼頭 貨櫃市集」 */
+function searchName(p: Place): string {
+  return p.name.replace(/[_＿]/g, " ").replace(/[（(][^）)]*[）)]/g, "").replace(/【[^】]*】/g, "").trim();
+}
+
+/** 網友推薦：Instagram 標籤、部落客文章（Google 搜尋）、YouTube 影片，全部是公開網址，免金鑰 */
+export function socialLinks(p: Place): { label: string; url: string }[] {
+  const name = searchName(p);
+  const tag = name.replace(/[\s\p{P}\p{S}]/gu, "");
+  const q = (s: string) => encodeURIComponent(s);
+  return [
+    { label: "📷 Instagram", url: `https://www.instagram.com/explore/tags/${q(tag)}/` },
+    { label: "✍️ 部落客文章", url: `https://www.google.com/search?q=${q(`${name} ${p.county} 心得 推薦`)}` },
+    { label: "▶️ YouTube", url: `https://www.youtube.com/results?search_query=${q(`${name} ${p.county}`)}` },
+  ];
+}
