@@ -6,12 +6,12 @@ import type { Place } from "./types.ts";
  */
 export function googleReviewsUrl(p: Place): string {
   const venue = p.address.split("．")[0];
-  const query = p.kind === "spot" ? `${p.name} ${p.county}` : venue || p.name;
+  const query = p.kind !== "event" ? `${p.name} ${p.county}` : venue || p.name;
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
 
 export function reviewLabel(p: Place): string {
-  return p.kind === "spot" ? "⭐ 看 Google 評價" : "⭐ 看場地 Google 評價";
+  return p.kind !== "event" ? "⭐ 看 Google 評價" : "⭐ 看場地 Google 評價";
 }
 
 /** 開外部連結：App 內交給系統（Google 地圖 App 或瀏覽器），網頁版開新分頁 */

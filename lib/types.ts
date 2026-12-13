@@ -1,6 +1,6 @@
-export type PlaceKind = "event" | "spot";
+export type PlaceKind = "event" | "spot" | "food";
 
-export type PlaceSource = "tourism-event" | "culture-event" | "tourism-spot" | "sample";
+export type PlaceSource = "tourism-event" | "culture-event" | "tourism-spot" | "tourism-food" | "sample";
 
 /** 統一後的活動／景點格式，前端與行程引擎都只認這個格式。 */
 export interface Place {
