@@ -46,6 +46,8 @@ export interface Profile {
   /** 兩站之間最多可接受的交通分鐘數 */
   hopLimit: number;
   meals: Meal[];
+  /** 使用者自己勾選的行程：吃飯優先，就算後面的站會晚一點也要排用餐 */
+  mealsFirst?: boolean;
 }
 
 const h = (hh: number, mm = 0) => hh * 60 + mm;
@@ -80,22 +82,23 @@ export function profileFor(duration: Duration, audience: Audience | Audience[]):
 
 function singleProfile(duration: Duration, audience: Audience): Profile {
   const elder = audience === "elder";
-  const hopLimit = { family: 25, elder: 20, couple: 30, friends: 35 }[audience];
+  const hopLimit = { family: 25, elder: 20, couple: 30, friends: 35, foodie: 25 }[audience];
+  const half = audience === "foodie" ? 4 : elder ? 2 : 3;
   const lunch: Meal = { label: "午餐", from: h(11, 30), to: h(13, 30), minutes: elder ? 75 : 60 };
   const dinner: Meal = { label: "晚餐", from: h(17, 30), to: h(19, 30), minutes: 60 };
   switch (duration) {
     case "morning":
-      return { start: h(9), end: elder ? h(12) : h(12, 30), maxStops: elder ? 2 : 3, hopLimit, meals: [] };
+      return { start: h(9), end: elder ? h(12) : h(12, 30), maxStops: half, hopLimit, meals: [] };
     case "afternoon":
-      return { start: elder ? h(14) : h(13, 30), end: elder ? h(17) : h(17, 30), maxStops: elder ? 2 : 3, hopLimit, meals: [] };
+      return { start: elder ? h(14) : h(13, 30), end: elder ? h(17) : h(17, 30), maxStops: half, hopLimit, meals: [] };
     case "evening":
-      return { start: h(16, 30), end: elder ? h(20) : h(21, 30), maxStops: elder ? 2 : 3, hopLimit, meals: [dinner] };
+      return { start: h(16, 30), end: elder ? h(20) : h(21, 30), maxStops: half, hopLimit, meals: [dinner] };
     case "full": {
-      const end = { family: h(17, 30), elder: h(16, 30), couple: h(21), friends: h(20) }[audience];
+      const end = { family: h(17, 30), elder: h(16, 30), couple: h(21), friends: h(20), foodie: h(20, 30) }[audience];
       return {
-        start: audience === "couple" ? h(10) : h(9),
+        start: audience === "couple" || audience === "foodie" ? h(10) : h(9),
         end,
-        maxStops: elder ? 4 : audience === "family" ? 4 : 5,
+        maxStops: elder ? 4 : audience === "family" ? 4 : audience === "foodie" ? 6 : 5,
         hopLimit,
         meals: end > h(19) ? [lunch, dinner] : [lunch],
       };
@@ -116,7 +119,15 @@ export interface AutoStop {
   /** 這一站本身就能吃飯（夜市、市場），這一餐就在這裡解決 */
   mealHere?: string;
   /** 這一站之前先用餐 */
-  mealBefore?: { label: string; start: number; end: number };
+  mealBefore?: MealBlock;
+}
+
+export interface MealBlock {
+  label: string;
+  start: number;
+  end: number;
+  /** 推薦的用餐地點（開啟「排入美食」時才有） */
+  place?: Place;
 }
 
 export interface AutoPlan {
@@ -126,7 +137,7 @@ export interface AutoPlan {
   end: number;
   stops: AutoStop[];
   /** 最後一站之後才吃的那一餐（例如逛完夜景吃晚餐） */
-  mealAfter?: { label: string; start: number; end: number };
+  mealAfter?: MealBlock;
   finish: number;
   totalTravel: number;
   tips: string[];
@@ -152,6 +163,8 @@ interface Sim {
   travel: number;
   late: number;
   wait: number;
+  /** 行程期間應該吃卻沒排到的餐數 */
+  missed: number;
 }
 
 function simulate(order: Cand[], origin: [number, number], mode: TravelMode, p: Profile): Sim {
@@ -176,12 +189,15 @@ function simulate(order: Cand[], origin: [number, number], mode: TravelMode, p: 
     }
     for (const m of p.meals) {
       if (taken.has(m)) continue;
+      // 用餐時間已經過了很久（行程排太滿），這一餐就不硬排，改在摘要提醒
+      if (t > m.to + 60) continue;
       const wouldEnd = Math.max(t + tr, c.open) + c.stay;
       // 已經到用餐時間，或去下一站會錯過用餐時間，就先吃飯（在上一站附近吃）
       if (t >= m.from || wouldEnd > m.to) {
         const ms = Math.max(t, m.from - 30);
         // 先吃飯會讓這一站來不及（例如快關門），就改成逛完再吃
-        if (Math.max(ms + m.minutes + tr, c.open) + c.stay > c.close) continue;
+        // （已經超過用餐時間就一定要吃，寧可這一站晚一點）
+        if (!p.mealsFirst && t <= m.to && Math.max(ms + m.minutes + tr, c.open) + c.stay > c.close) continue;
         mealBefore = { label: m.label, start: ms, end: ms + m.minutes };
         t = ms + m.minutes;
         taken.add(m);
@@ -206,10 +222,11 @@ function simulate(order: Cand[], origin: [number, number], mode: TravelMode, p: 
     mealAfter = { label: rest.label, start: ms, end: ms + rest.minutes };
     t = ms + rest.minutes;
   }
-  return { stops, mealAfter, finish: t, travel, late, wait: waitSum };
+  const missed = p.meals.filter((m) => !taken.has(m) && m !== rest && m.from < t).length;
+  return { stops, mealAfter, finish: t, travel, late, wait: waitSum, missed };
 }
 
-const cost = (s: Sim, p: Profile) => s.late * 1000 + Math.max(0, s.finish - p.end) * 50 + s.finish + s.travel * 0.5 + s.wait * 0.5;
+const cost = (s: Sim, p: Profile) => s.missed * 300 + s.late * 1000 + Math.max(0, s.finish - p.end) * 50 + s.finish + s.travel * 0.5 + s.wait * 0.5;
 
 function permute<T>(a: T[]): T[][] {
   if (a.length <= 1) return [a.slice()];
@@ -236,7 +253,14 @@ const TIPS: Record<Audience, string[]> = {
   elder: ["已排除登山、古道與階梯多的景點，每站停留時間拉長、交通距離縮短。", "「提到無障礙」是依景點簡介判斷，輪椅同行請先電話確認。"],
   couple: ["優先安排夕陽、夜景、拍照景點，傍晚的行程會往觀景點與夜市靠。", "熱門夜景點假日人多，建議提早 30 分鐘到卡位。"],
   friends: ["混合拍照景點、美食與自然風景，可以按「換一組」看其他組合。"],
+  foodie: ["以觀光署收錄的在地餐廳、小吃與伴手禮名店為主，搭配夜市與老街；營業時間常變動，出發前請先確認。"],
 };
+
+/** 可以在這裡吃正餐的地方：餐廳（伴手禮店除外）、夜市、市場、小吃街 */
+export function isEatery(p: Place): boolean {
+  if (p.kind === "food") return !/伴手禮|禮盒|蛋糕|烘焙|麵包|餅|酥|糕|食品|飲料|飲品|手搖|茶飲|咖啡|甜點|冰品|冰菓|冰店|豆花|布丁|蜜餞|酒莊|酒廠/.test(p.name);
+  return /夜市|市場|小吃|商圈|美食街/.test(p.name);
+}
 
 const clock = (iso?: string) => {
   const m = iso ? /T(\d{2}):(\d{2})/.exec(iso) : null;
@@ -314,7 +338,7 @@ export function autoPlan(opts: {
     else if (!evening && traits.has("night")) fit -= 0.5;
     if (variant > 0) fit += rand() * 1.5;
     seenName.add(key);
-    cands.push({ place: pl, traits, fit, group: groupOf(traits), stay, open, close, coord: [pl.lat, pl.lon], eatery: /夜市|市場|小吃|商圈|美食街/.test(pl.name), key });
+    cands.push({ place: pl, traits, fit, group: groupOf(traits), stay, open, close, coord: [pl.lat, pl.lon], eatery: isEatery(pl), key });
   }
   cands.sort((a, b) => b.fit - a.fit);
 
@@ -396,11 +420,20 @@ export function autoPlan(opts: {
   };
 }
 
-/** 轉成「我的行程」用的 Plan，套用後可以直接在行程頁看到時間 */
-export function toPlan(a: AutoPlan): Plan {
-  return {
-    order: a.stops.map((s) => s.place.id),
-    schedule: a.stops.map((s) => ({
+/**
+ * 轉成「我的行程」用的 Plan，套用後可以直接在行程頁看到時間。
+ * 有推薦餐廳的用餐時段會變成行程中的一站，沒有的保留成「用餐時間」提示。
+ */
+export function toPlan(a: AutoPlan): Plan & { stays: { id: string; stay: number }[] } {
+  const schedule: Plan["schedule"] = [];
+  const stays: { id: string; stay: number }[] = [];
+  const mealStop = (m: MealBlock) => {
+    schedule.push({ id: m.place!.id, arrive: m.start, start: m.start, end: m.end, wait: 0, late: 0, travelFromPrev: 0, mealHere: m.label });
+    stays.push({ id: m.place!.id, stay: m.end - m.start });
+  };
+  for (const s of a.stops) {
+    if (s.mealBefore?.place) mealStop(s.mealBefore);
+    schedule.push({
       id: s.place.id,
       arrive: s.arrive,
       start: s.start,
@@ -408,12 +441,186 @@ export function toPlan(a: AutoPlan): Plan {
       wait: s.wait,
       late: s.late,
       travelFromPrev: s.travel,
-      mealBefore: s.mealBefore,
+      mealBefore: s.mealBefore && !s.mealBefore.place ? s.mealBefore : undefined,
       mealHere: s.mealHere,
-    })),
+    });
+    stays.push({ id: s.place.id, stay: s.stay });
+  }
+  if (a.mealAfter?.place) mealStop(a.mealAfter);
+  return {
+    order: schedule.map((s) => s.id),
+    schedule,
+    stays,
     totalTravel: a.totalTravel,
     finish: a.finish,
     totalLate: a.stops.reduce((x, s) => x + s.late, 0),
-    mealAfter: a.mealAfter,
+    mealAfter: a.mealAfter && !a.mealAfter.place ? a.mealAfter : undefined,
+  };
+}
+
+/* ───────────── 複選客群：各自推薦，使用者勾選後再排時間 ───────────── */
+
+/** 每個客群各自排一份推薦（使用者可以從所有推薦裡勾選想去的） */
+export function suggestByAudience(opts: Parameters<typeof autoPlan>[0]): { audience: Audience; plan: AutoPlan }[] {
+  const list: Audience[] = opts.audiences.length ? [...new Set(opts.audiences)] : ["friends"];
+  return list.map((a) => ({ audience: a, plan: autoPlan({ ...opts, audiences: [a] }) }));
+}
+
+/** 勾選排程用的時段：取所有客群的聯集（最早開始到最晚結束），因為最後去哪裡由使用者決定 */
+export function unionProfile(duration: Duration, audiences: Audience[]): Profile {
+  const ps = (audiences.length ? audiences : (["friends"] as Audience[])).map((a) => singleProfile(duration, a));
+  const end = Math.max(...ps.map((x) => x.end));
+  const meals = ps
+    .flatMap((x) => x.meals)
+    .reduce<Meal[]>((acc, m) => {
+      const same = acc.find((x) => x.label === m.label);
+      if (!same) acc.push({ ...m });
+      else same.minutes = Math.max(same.minutes, m.minutes);
+      return acc;
+    }, []);
+  return { start: Math.min(...ps.map((x) => x.start)), end, maxStops: 99, hopLimit: 999, meals, mealsFirst: true };
+}
+
+/** 依交通與時間窗排出最好的順序：7 站以內窮舉，超過用插入法加上搬移改善 */
+function bestOrder(cands: Cand[], origin: [number, number], mode: TravelMode, p: Profile): Cand[] {
+  const costOf = (o: Cand[]) => cost(simulate(o, origin, mode, p), p);
+  if (cands.length <= 7) {
+    let best = cands;
+    let bestCost = Infinity;
+    for (const o of permute(cands)) {
+      const c = costOf(o);
+      if (c < bestCost) {
+        bestCost = c;
+        best = o;
+      }
+    }
+    return best;
+  }
+  let order: Cand[] = [];
+  for (const c of [...cands].sort((a, b) => a.open - b.open)) {
+    let best = [...order, c];
+    let bestCost = costOf(best);
+    for (let i = 0; i < order.length; i++) {
+      const o = [...order.slice(0, i), c, ...order.slice(i)];
+      const k = costOf(o);
+      if (k < bestCost) {
+        bestCost = k;
+        best = o;
+      }
+    }
+    order = best;
+  }
+  let improved = true;
+  let bestCost = costOf(order);
+  while (improved) {
+    improved = false;
+    for (let i = 0; i < order.length; i++) {
+      for (let j = 0; j < order.length; j++) {
+        if (i === j) continue;
+        const o = order.slice();
+        const [x] = o.splice(i, 1);
+        o.splice(j, 0, x);
+        const k = costOf(o);
+        if (k < bestCost - 1e-9) {
+          bestCost = k;
+          order = o;
+          improved = true;
+        }
+      }
+    }
+  }
+  return order;
+}
+
+/**
+ * 推薦用餐地點：離上一站近、用餐時間有營業的餐廳或夜市市場。
+ * variant 用來「換一家」。
+ */
+export function pickMeal(opts: {
+  near: [number, number];
+  start: number;
+  minutes: number;
+  pool: Place[];
+  mode: TravelMode;
+  used: Set<string>;
+  variant?: number;
+}): Place | undefined {
+  const { near, start, minutes, pool, mode, used, variant = 0 } = opts;
+  const rand = rng(variant + 7);
+  const scored: { p: Place; s: number }[] = [];
+  for (const p of pool) {
+    if (used.has(p.id) || !isEatery(p)) continue;
+    const [open, close] = windowFor(p);
+    const w = !parseOpenHours(p.openHours) && /夜市/.test(p.name) ? [17 * 60, 24 * 60] : [open, close];
+    if (start < w[0] - 15 || start + minutes > w[1]) continue;
+    const km = haversineKm(near, [p.lat, p.lon]);
+    if (km > 8) continue;
+    const s = estimateMinutes(near, [p.lat, p.lon], mode) - (p.image ? 3 : 0) - (p.kind === "food" ? 4 : 0) - (variant ? rand() * 15 : 0);
+    scored.push({ p, s });
+  }
+  scored.sort((a, b) => a.s - b.s);
+  return scored[0]?.p;
+}
+
+export function scheduleSelected(opts: {
+  selected: Place[];
+  audiences: Audience[];
+  duration: Duration;
+  origin: [number, number];
+  mode: TravelMode;
+  /** 用餐時段要不要排入推薦美食 */
+  withFood?: boolean;
+  foodPool?: Place[];
+  /** 「換一家」：每一餐各自的 variant，key 是餐別（午餐／晚餐） */
+  mealVariant?: Record<string, number>;
+  tips?: string[];
+}): AutoPlan {
+  const { selected, duration, origin, mode, withFood = false, foodPool = [], mealVariant = {} } = opts;
+  const audiences: Audience[] = opts.audiences.length ? opts.audiences : ["friends"];
+  const p = unionProfile(duration, audiences);
+  const cands: Cand[] = [];
+  for (const pl of selected) {
+    const traits = traitsOf(pl);
+    const w = visitWindow(pl, traits, Math.max(...audiences.map((a) => stayFor(pl, traits, a))));
+    const [o, c] = windowFor(pl);
+    const { open, close, stay } = w ?? { open: o, close: c, stay: 60 };
+    cands.push({ place: pl, traits, fit: 0, group: groupOf(traits), stay, open, close, coord: [pl.lat, pl.lon], eatery: isEatery(pl), key: pl.id });
+  }
+  const order = bestOrder(cands, origin, mode, p);
+  const sim = simulate(order, origin, mode, p);
+  const stops: AutoStop[] = order.map((c, i) => ({
+    place: c.place,
+    reasons: [...new Set(audiences.flatMap((a) => reasonsFor(c.place, c.traits, a)))].slice(0, 4),
+    ...sim.stops[i],
+  }));
+  let mealAfter: MealBlock | undefined = sim.mealAfter;
+  if (withFood) {
+    const used = new Set(selected.map((x) => x.id));
+    stops.forEach((s, i) => {
+      if (!s.mealBefore) return;
+      const near: [number, number] = i === 0 ? origin : [stops[i - 1].place.lat, stops[i - 1].place.lon];
+      const m = s.mealBefore;
+      const place = pickMeal({ near, start: m.start, minutes: m.end - m.start, pool: foodPool, mode, used, variant: mealVariant[m.label] });
+      if (place) {
+        used.add(place.id);
+        s.mealBefore = { ...m, place };
+      }
+    });
+    if (mealAfter && stops.length) {
+      const last = stops[stops.length - 1].place;
+      const place = pickMeal({ near: [last.lat, last.lon], start: mealAfter.start, minutes: mealAfter.end - mealAfter.start, pool: foodPool, mode, used, variant: mealVariant[mealAfter.label] });
+      if (place) mealAfter = { ...mealAfter, place };
+    }
+  }
+  return {
+    audiences,
+    duration,
+    start: p.start,
+    end: p.end,
+    stops,
+    mealAfter,
+    finish: sim.finish,
+    totalTravel: sim.travel,
+    tips: opts.tips ?? [],
   };
 }

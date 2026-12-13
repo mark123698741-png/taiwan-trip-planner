@@ -96,3 +96,19 @@ footer { padding: 4px 16px; border-top: 1px solid #e9ecef; }
   button, select, input { min-height: 36px; }
   .detail { max-height: 70%; }
 }
+.check-row { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; font-weight: 600; font-size: 14px; }
+.check-row input { width: 20px; height: 20px; min-height: 0; }
+.sec { font-size: 15px; margin: 14px 0 6px; color: #5f3dc4; }
+.pick-group { margin-bottom: 10px; }
+.pick-head { font-weight: 700; font-size: 14px; padding: 4px 0; border-bottom: 2px solid #e5dbff; margin-bottom: 4px; }
+.pick { display: flex; gap: 10px; align-items: flex-start; padding: 8px 6px; border-radius: 8px; cursor: pointer; }
+.pick.on { background: #f3f0ff; }
+.pick input { width: 20px; height: 20px; min-height: 0; margin-top: 2px; flex: none; }
+.pick-body { flex: 1; min-width: 0; }
+.pick .name { display: block; cursor: pointer; }
+.pick .row .tag { margin-left: 0; }
+.tag.food { background: #fff4e6; color: #d9480f; }
+.tag.also { background: #e7f5ff; color: #1864ab; }
+.tl-meal a { color: #d9480f; font-weight: 600; cursor: pointer; text-decoration: underline; }
+.tl-stop.is-late { border-color: #ffa8a8; }
+button.apply.full { width: 100%; padding: 10px; margin: 8px 0; }

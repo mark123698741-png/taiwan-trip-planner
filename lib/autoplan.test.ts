@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fitScore, traitsOf } from "./audience.ts";
-import { autoPlan, profileFor, toPlan } from "./autoplan.ts";
+import { autoPlan, profileFor, scheduleSelected, suggestByAudience, toPlan, unionProfile } from "./autoplan.ts";
 import type { Place } from "./types.ts";
 
 let n = 0;
@@ -121,4 +121,49 @@ test("費用選項：只排免費、避開要門票", () => {
     const notPaid = autoPlan({ places: paidPlaces, audiences: [...audiences], duration: "full", origin, mode: "driving", fee: "notPaid" });
     assert.ok(notPaid.stops.every((s) => !s.place.paid));
   }
+});
+
+const foodPlaces = [
+  mk("阿明小吃", 25.06, 121.56, { kind: "food", openHours: "11:00-20:00" }),
+  mk("老店牛肉麵", 25.065, 121.565, { kind: "food" }),
+  mk("百年餅舖伴手禮", 25.062, 121.57, { kind: "food", description: "伴手禮名店" }),
+];
+
+test("複選客群：每個客群各自推薦，取聯集讓使用者勾選", () => {
+  const res = suggestByAudience({ places: [...places, ...foodPlaces], audiences: ["family", "couple", "foodie"], duration: "full", origin, mode: "driving" });
+  assert.deepEqual(res.map((r) => r.audience), ["family", "couple", "foodie"]);
+  // 古道長者不排，但其他客群各自都有推薦
+  assert.ok(res.every((r) => r.plan.stops.length > 0));
+  // 美食只出現在美食之旅
+  assert.ok(res.filter((r) => r.audience !== "foodie").every((r) => r.plan.stops.every((s) => s.place.kind !== "food")));
+  assert.ok(res.find((r) => r.audience === "foodie")!.plan.stops.some((s) => s.place.kind === "food"));
+  const span = unionProfile("full", ["family", "couple"]);
+  assert.equal(span.start, 9 * 60);
+  assert.equal(span.end, 21 * 60);
+});
+
+test("勾選的地點全部排進行程，用餐時段排入附近的美食，套用後餐廳也成為一站", () => {
+  const selected = [places[0], places[1], places[3], places[6]];
+  const plan = scheduleSelected({ selected, audiences: ["family", "elder"], duration: "full", origin, mode: "driving", withFood: true, foodPool: [...places, ...foodPlaces] });
+  assert.equal(plan.stops.length, 4);
+  const meals = [...plan.stops.map((s) => s.mealBefore), plan.mealAfter].filter(Boolean);
+  const lunch = meals.find((m) => m!.label === "午餐");
+  if (lunch) {
+    assert.ok(lunch.place, "午餐沒有推薦餐廳");
+    assert.ok(!/伴手禮/.test(lunch.place!.name), "伴手禮店不能當正餐");
+    const p = toPlan(plan);
+    assert.ok(p.order.includes(lunch.place!.id));
+    assert.equal(p.stays.length, p.order.length);
+  } else {
+    assert.ok(plan.stops.some((s) => s.mealHere === "午餐"));
+  }
+  const off = scheduleSelected({ selected, audiences: ["family"], duration: "full", origin, mode: "driving", withFood: false, foodPool: foodPlaces });
+  assert.ok([...off.stops.map((s) => s.mealBefore), off.mealAfter].every((m) => !m?.place));
+});
+
+test("勾選很多站時也排得出來（超過 7 站用插入法）", () => {
+  const many = Array.from({ length: 10 }, (_, i) => mk(`公園${i}`, 25.04 + i * 0.003, 121.55 + (i % 3) * 0.003, { openHours: "06:00-22:00" }));
+  const plan = scheduleSelected({ selected: many, audiences: ["friends"], duration: "full", origin, mode: "driving" });
+  assert.equal(plan.stops.length, 10);
+  for (let i = 1; i < plan.stops.length; i++) assert.ok(plan.stops[i].start >= plan.stops[i - 1].end);
 });

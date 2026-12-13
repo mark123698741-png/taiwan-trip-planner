@@ -42,7 +42,7 @@ export default function Planner() {
   const [data, setData] = useState<Dataset | null>(null);
   const [county, setCounty] = useState("臺北市");
   const [date, setDate] = useState(todayLocal);
-  const [tab, setTab] = useState<"event" | "spot">("event");
+  const [tab, setTab] = useState<"event" | "spot" | "food">("event");
   const [category, setCategory] = useState("");
   /** 費用篩選：all 全部、free 只看免費、notPaid 排除明確要付費的（含未標示費用） */
   const [fee, setFee] = useState<"all" | "free" | "notPaid">("all");
@@ -144,9 +144,10 @@ export default function Planner() {
 
   /** 套用智慧排行程：換掉目前的行程，直接帶入排好的時間 */
   const applyAuto = (a: AutoPlan) => {
-    setTrip(a.stops.map((s) => ({ id: s.place.id, stay: s.stay })));
+    const p = toPlan(a);
+    setTrip(p.stays);
     setStartTime(fmt(a.start));
-    setPlan(toPlan(a));
+    setPlan(p);
     setMatrixSource("直線距離估算（智慧排行程）");
     setPane("trip");
   };
@@ -227,6 +228,9 @@ export default function Planner() {
             <button className={tab === "spot" ? "on" : ""} onClick={() => { setTab("spot"); setCategory(""); }}>
               景點（{inCounty.filter((p) => p.kind === "spot").length}）
             </button>
+            <button className={tab === "food" ? "on" : ""} onClick={() => { setTab("food"); setCategory(""); }}>
+              美食（{inCounty.filter((p) => p.kind === "food").length}）
+            </button>
           </div>
           <div className="row">
             <select value={category} onChange={(e) => setCategory(e.target.value)}>
@@ -240,13 +244,13 @@ export default function Planner() {
             </select>
           </div>
           {!data && <p className="muted">載入中…</p>}
-          {data && listed.length === 0 && <p className="muted">這一天在{county}沒有符合條件的{tab === "event" ? "活動" : "景點"}。</p>}
+          {data && listed.length === 0 && <p className="muted">這一天在{county}沒有符合條件的{tab === "event" ? "活動" : tab === "spot" ? "景點" : "美食（觀光署在部分縣市收錄的餐廳較少）"}。</p>}
           <ul>
             {listed.map((p) => (
               <li key={p.id} className={selected?.id === p.id ? "sel" : ""} onClick={() => { setSelected(p); setPane("map"); }}>
                 <div className="name">{p.name}</div>
                 <div className="meta">
-                  {p.kind === "event" ? `${p.start?.slice(0, 10) ?? ""} ～ ${p.end?.slice(0, 10) ?? ""}` : p.openHours ?? "開放時間請洽官網"}
+                  {p.kind === "event" ? `${p.start?.slice(0, 10) ?? ""} ～ ${p.end?.slice(0, 10) ?? ""}` : p.openHours ?? (p.kind === "food" ? "營業時間請洽店家" : "開放時間請洽官網")}
                   {p.free && <span className="tag">免費</span>}
                   {p.paid && <span className="tag paid">需門票</span>}
                 </div>
@@ -269,12 +273,14 @@ export default function Planner() {
               <h3>{selected.name}</h3>
               <p className="meta">{selected.address}</p>
               {selected.kind === "event" && <p className="meta">{selected.start?.replace("T", " ")} ～ {selected.end?.replace("T", " ")}</p>}
-              {selected.openHours && <p className="meta">開放時間：{selected.openHours}</p>}
+              {selected.openHours && <p className="meta">{selected.kind === "food" ? "營業時間" : "開放時間"}：{selected.openHours}</p>}
+              {selected.kind !== "food" && (
               <p className="meta">
-                門票：{selected.free ? "免費" : ""}
-                {selected.feeInfo && !(selected.free && /^免費/.test(selected.feeInfo)) ? `${selected.free ? "（" : ""}${selected.feeInfo}${selected.free ? "）" : ""}` : ""}
-                {!selected.free && !selected.feeInfo && "資料未提供，請洽官網"}
-              </p>
+                  門票：{selected.free ? "免費" : ""}
+                  {selected.feeInfo && !(selected.free && /^免費/.test(selected.feeInfo)) ? `${selected.free ? "（" : ""}${selected.feeInfo}${selected.free ? "）" : ""}` : ""}
+                  {!selected.free && !selected.feeInfo && "資料未提供，請洽官網"}
+                </p>
+              )}
               <p>{selected.description}</p>
               <div className="row">
                 <button className="review-btn" onClick={() => openExternal(googleReviewsUrl(selected))}>{reviewLabel(selected)}</button>
@@ -294,6 +300,22 @@ export default function Planner() {
                     <h4>附近景點（3 公里內）</h4>
                     <ul className="mini">
                       {near.map((n) => (
+                        <li key={n.id}>
+                          <a onClick={() => setSelected(n)}>{n.name}</a>
+                          <button disabled={inTrip(n.id)} onClick={() => add(n)}>＋</button>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : null;
+              })()}
+              {(() => {
+                const food = nearbySpots(selected, inCounty, 2, 5, "food");
+                return food.length ? (
+                  <>
+                    <h4>附近美食（2 公里內）</h4>
+                    <ul className="mini">
+                      {food.map((n) => (
                         <li key={n.id}>
                           <a onClick={() => setSelected(n)}>{n.name}</a>
                           <button disabled={inTrip(n.id)} onClick={() => add(n)}>＋</button>

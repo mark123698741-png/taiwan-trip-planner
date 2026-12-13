@@ -5,13 +5,14 @@ import type { Place } from "./types.ts";
  * 觀光署景點沒有可用的分類代碼，所以用關鍵字判斷；名稱命中比簡介命中更可信。
  */
 
-export type Audience = "family" | "elder" | "couple" | "friends";
+export type Audience = "family" | "elder" | "couple" | "friends" | "foodie";
 
 export const AUDIENCES: { value: Audience; label: string; icon: string; hint: string }[] = [
   { value: "family", label: "親子", icon: "👨‍👩‍👧", hint: "親子設施、動物農場、科學館，避開難走的步道" },
   { value: "elder", label: "長者同行", icon: "👴", hint: "步行量少、多休息，避開登山與階梯多的景點" },
   { value: "couple", label: "情侶約會", icon: "💑", hint: "夕陽夜景、拍照打卡、文創咖啡" },
   { value: "friends", label: "朋友出遊", icon: "🧑‍🤝‍🧑", hint: "熱門景點、老街美食、自然步道都可以" },
+  { value: "foodie", label: "美食之旅", icon: "🍜", hint: "在地美食、小吃、夜市老街與伴手禮名店" },
 ];
 
 export type Trait =
@@ -29,7 +30,8 @@ export type Trait =
   | "park"
   | "nature"
   | "farm"
-  | "amusement";
+  | "amusement"
+  | "souvenir";
 
 const RULES: { trait: Trait; name: RegExp; desc?: RegExp }[] = [
   { trait: "kids", name: /親子|兒童|童玩|遊戲場|共融|特色公園|探索館|觀光工廠|故事館|玩具/, desc: /親子|兒童|小朋友|孩童|溜滑梯|沙坑|共融|遊戲場|DIY|童趣|寓教於樂/ },
@@ -44,6 +46,7 @@ const RULES: { trait: Trait; name: RegExp; desc?: RegExp }[] = [
   { trait: "relax", name: /溫泉|老街|茶|花園|植物園|湖|眷村|古厝|紀念館|文化園區|藝文|文創|園區|公園|寺|宮|廟|教堂|古蹟/, desc: /悠閒|休憩|散步|漫步|泡湯|放鬆|平坦/ },
   { trait: "food", name: /夜市|老街|商圈|市場|美食|小吃|酒莊|咖啡|茶/, desc: /小吃|美食|夜市|咖啡/ },
   { trait: "photo", name: /彩繪|藝術村|文創|天空步道|地景|鐵道|車站|燈塔|海灘|沙灘|花海/, desc: /拍照|打卡|網美|IG|取景|攝影/ },
+  { trait: "souvenir", name: /伴手禮|禮盒|餅|酥|糕|蛋糕|烘焙|麵包|食品/, desc: /^.{0,20}伴手禮/ },
   { trait: "temple", name: /寺|宮$|宮[^殿]|廟|殿$|堂$|祠|岩$|天后|媽祖|關帝|土地公/ },
   { trait: "park", name: /公園|綠地|廣場|河濱|水岸/ },
   { trait: "nature", name: /[^中]山$|山區|國家公園|峰|嶺|湖|潭|溪|海|灘|岬|島|瀑布|濕地|森林|峽谷|海岸|步道/ },
@@ -54,6 +57,7 @@ export function traitsOf(p: Place): Set<Trait> {
   const name = p.name;
   const desc = p.description;
   for (const r of RULES) if (r.name.test(name) || (r.desc && r.desc.test(desc))) out.add(r.trait);
+  if (p.kind === "food") out.add("food");
   // 文化部藝文活動的分類
   for (const c of p.categories) {
     if (c === "親子") out.add("kids");
@@ -82,11 +86,14 @@ const WEIGHTS: Record<Audience, Partial<Record<Trait, number>>> = {
   family: { kids: 4, amusement: 4, farm: 3, indoor: 2, park: 1.5, photo: 0.5, food: 0.5, nature: 0.5, steep: -3, temple: -1, night: -0.5 },
   elder: { accessible: 3, relax: 2, indoor: 1.5, temple: 1, food: 1, farm: 0.5, steep: -6, hiking: -2.5, amusement: -1.5, kids: -1, night: -0.5 },
   couple: { romantic: 4, photo: 2, night: 1.5, food: 1.5, relax: 1, nature: 1, indoor: 0.5, kids: -2, amusement: -0.5, temple: -1 },
+  foodie: { food: 4, souvenir: 0.5, night: 1, relax: 0.5, photo: 0.5, steep: -2, hiking: -1, temple: -0.5 },
   friends: { photo: 2, food: 2, nature: 1.5, hiking: 1, romantic: 1, amusement: 1, indoor: 1, night: 1, temple: -0.5, kids: -1 },
 };
 
 /** 適合度分數：越高越適合。回傳 null 代表這個客群不建議去（例如長者遇到登山古道） */
 export function fitScore(p: Place, t: Set<Trait>, audience: Audience): number | null {
+  // 餐廳、小吃店只排進「美食之旅」，其他客群的用餐另外安排
+  if (p.kind === "food" && audience !== "foodie") return null;
   if (audience === "elder" && t.has("steep")) return null;
   if (audience === "family" && t.has("steep") && t.has("hiking")) return null;
   const w = WEIGHTS[audience];
@@ -129,6 +136,12 @@ export function reasonsFor(p: Place, t: Set<Trait>, audience: Audience): string[
     add(t.has("hiking"), "走走步道");
     add(t.has("nature"), "自然風景");
   }
+  if (audience === "foodie") {
+    add(p.kind === "food" && !t.has("souvenir"), "在地美食");
+    add(t.has("souvenir"), "伴手禮名店");
+    add(/夜市/.test(p.name), "夜市小吃");
+    add(/老街|市場|商圈/.test(p.name), "邊走邊吃");
+  }
   add(p.kind === "event", "當天活動");
   add(!!p.free, "免費");
   return r.slice(0, 3);
@@ -137,6 +150,7 @@ export function reasonsFor(p: Place, t: Set<Trait>, audience: Audience): string[
 /** 依類型估計停留時間（分鐘），資料有建議停留時間就用資料的 */
 export function stayFor(p: Place, t: Set<Trait>, audience: Audience): number {
   let m = p.visitMinutes;
+  if (!m && p.kind === "food") m = t.has("souvenir") ? 30 : 50;
   if (!m) {
     if (t.has("amusement")) m = 150;
     else if (t.has("farm")) m = 120;
