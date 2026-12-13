@@ -113,3 +113,6 @@ footer { padding: 4px 16px; border-top: 1px solid #e9ecef; }
 .tl-stop.is-late { border-color: #ffa8a8; }
 button.apply.full { width: 100%; padding: 10px; margin: 8px 0; }
 .tag.star { background: #fff9db; color: #e67700; }
+.web-food { background: #fff4e6; border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; }
+.web-food .name { font-size: 14px; color: #d9480f; }
+.tl-meal .swap { margin-left: 0; }

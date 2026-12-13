@@ -14,6 +14,7 @@ import {
   type MealBlock,
 } from "@/lib/autoplan";
 import { haversineKm } from "@/lib/geo";
+import { foodLinks, openExternal, townOf } from "@/lib/links";
 import { fmt } from "@/lib/time";
 import type { Place, TravelMode } from "@/lib/types";
 
@@ -120,8 +121,16 @@ export default function SmartPlanner(props: {
           <button className="link swap" onClick={() => setMealVariant((v) => ({ ...v, [m.label]: (v[m.label] ?? 0) + 1 }))}>換一家</button>
         </>
       ) : (
-        `（${near ? `${near.name}附近` : "出發地附近"}用餐${withFood ? "，附近沒有收錄的餐廳" : ""}）`
+        `（${near ? `${near.name}附近` : "出發地附近"}用餐）`
       )}
+      <div>
+        <button className="link swap" onClick={() => {
+          const t = near ? townOf(near) : "";
+          openExternal(foodLinks(near?.county ?? county, t)[0].url);
+        }}>
+          🏆 看{near ? townOf(near) || near.county : county}小吃排行（愛食記）
+        </button>
+      </div>
     </div>
   );
 

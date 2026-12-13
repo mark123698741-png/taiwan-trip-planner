@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import { COUNTIES } from "@/lib/counties";
 import { getMatrix } from "@/lib/matrix";
-import { googleReviewsUrl, openExternal, reviewLabel, socialLinks } from "@/lib/links";
+import { foodLinks, googleReviewsUrl, openExternal, reviewLabel, socialLinks, townOf } from "@/lib/links";
 import { optimize } from "@/lib/optimizer";
 import { popularity, ratingLabel } from "@/lib/popular";
 import { toPlan, type AutoPlan } from "@/lib/autoplan";
@@ -246,6 +246,16 @@ export default function Planner() {
               <option value="notPaid">免費＋未標示費用</option>
             </select>
           </div>
+          {tab === "food" && (
+            <div className="web-food">
+              <div className="name">網友推薦的{county}小吃</div>
+              <div className="row">
+                {foodLinks(county).map((l) => (
+                  <button key={l.label} onClick={() => openExternal(l.url)}>{l.label}</button>
+                ))}
+              </div>
+            </div>
+          )}
           {!data && <p className="muted">載入中…</p>}
           {data && listed.length === 0 && <p className="muted">這一天在{county}沒有符合條件的{tab === "event" ? "活動" : tab === "spot" ? "景點" : "美食（觀光署在部分縣市收錄的餐廳較少）"}。</p>}
           <ul>
@@ -290,6 +300,12 @@ export default function Planner() {
               <div className="row">
                 <button className="review-btn" onClick={() => openExternal(googleReviewsUrl(selected))}>{reviewLabel(selected)}</button>
                 {selected.url && <button onClick={() => openExternal(selected.url!)}>官方網站</button>}
+              </div>
+              <h4>附近小吃推薦（{townOf(selected) || selected.county}）</h4>
+              <div className="row">
+                {foodLinks(selected.county, townOf(selected)).map((l) => (
+                  <button key={l.label} onClick={() => openExternal(l.url)}>{l.label}</button>
+                ))}
               </div>
               <h4>看網友推薦</h4>
               <div className="row">

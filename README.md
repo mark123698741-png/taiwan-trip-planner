@@ -11,6 +11,7 @@
 | 活動 | 交通部觀光署「觀光資訊資料庫：活動」、文化部「藝文活動」開放資料 |
 | 景點 | 交通部觀光署「觀光資訊資料庫：景點」開放資料 |
 | 美食 | 交通部觀光署「觀光資訊資料庫：餐飲」開放資料 |
+| 網友小吃推薦 | 愛食記排行榜、部落客文章（Google 搜尋）、Instagram、YouTube 的公開網址，依縣市與鄉鎮區帶入關鍵字，免金鑰 |
 | 人氣美食（選用） | Google Places API (New) Text Search：各縣市人氣小吃與餐廳的評分、評論數（設成 repo 的 `GOOGLE_PLACES_API_KEY` secret；每 7 天抓一次，約 290 次／月，在每月 1,000 次免費額度內） |
 | 地圖 | Leaflet + OpenStreetMap |
 | 交通時間 | OpenRouteService 免費金鑰（選填，設成 repo 的 `ORS_API_KEY` secret；沒填時用直線距離估算） |
