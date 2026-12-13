@@ -100,3 +100,12 @@ test("免費判斷：門票說明寫免費入場才算，只有特定身分免�
   assert.equal(detectFree(undefined, "", "園區開放民眾免費參觀，是散步的好去處"), true);
   assert.equal(detectFree(undefined, "", "6歲以下免費，全票150元"), undefined);
 });
+
+test("需付費判斷", async () => {
+  const { detectPaid, detectFree } = await import("./normalize.ts");
+  assert.equal(detectFree(undefined, "無入場費"), true);
+  assert.equal(detectPaid("演出票價$500~$1500", undefined), true);
+  assert.equal(detectPaid("全票：80元", undefined), true);
+  assert.equal(detectPaid("", undefined), undefined);
+  assert.equal(detectPaid("館內免費參觀，導覽清潔費30元", true), undefined);
+});

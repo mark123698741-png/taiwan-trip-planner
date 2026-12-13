@@ -42,7 +42,8 @@ export default function Planner() {
   const [date, setDate] = useState(todayLocal);
   const [tab, setTab] = useState<"event" | "spot">("event");
   const [category, setCategory] = useState("");
-  const [freeOnly, setFreeOnly] = useState(false);
+  /** 費用篩選：all 全部、free 只看免費、notPaid 排除明確要付費的（含未標示費用） */
+  const [fee, setFee] = useState<"all" | "free" | "notPaid">("all");
   const [query, setQuery] = useState("");
   const [trip, setTrip] = useState<TripItem[]>([]);
   const [startTime, setStartTime] = useState("09:00");
@@ -97,7 +98,7 @@ export default function Planner() {
     (p) =>
       p.kind === tab &&
       (!category || p.categories.includes(category)) &&
-      (!freeOnly || p.free) &&
+      (fee === "all" || (fee === "free" ? p.free : !p.paid)) &&
       (!query || p.name.includes(query) || p.address.includes(query)),
   );
 
@@ -209,7 +210,11 @@ export default function Planner() {
               <option value="">全部分類</option>
               {categories.map((c) => <option key={c}>{c}</option>)}
             </select>
-            <label><input type="checkbox" checked={freeOnly} onChange={(e) => setFreeOnly(e.target.checked)} /> 只看免費</label>
+            <select value={fee} onChange={(e) => setFee(e.target.value as typeof fee)}>
+              <option value="all">費用：全部</option>
+              <option value="free">確定免費</option>
+              <option value="notPaid">免費＋未標示費用</option>
+            </select>
           </div>
           {!data && <p className="muted">載入中…</p>}
           {data && listed.length === 0 && <p className="muted">這一天在{county}沒有符合條件的{tab === "event" ? "活動" : "景點"}。</p>}
@@ -220,6 +225,7 @@ export default function Planner() {
                 <div className="meta">
                   {p.kind === "event" ? `${p.start?.slice(0, 10) ?? ""} ～ ${p.end?.slice(0, 10) ?? ""}` : p.openHours ?? "開放時間請洽官網"}
                   {p.free && <span className="tag">免費</span>}
+                  {p.paid && <span className="tag paid">需門票</span>}
                 </div>
                 <button className="link review" onClick={(e) => { e.stopPropagation(); openExternal(googleReviewsUrl(p)); }}>
                   {reviewLabel(p)}

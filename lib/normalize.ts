@@ -42,7 +42,7 @@ const isFree = (v: unknown): true | undefined => (v === true || v === 1 || v ===
 
 /** 代表「入場不用錢」的說法（不含「65歲以上免費」這類只對特定身分免費的說法） */
 const FREE_ENTRY =
-  /免費(入場|參觀|入園|開放|進入)|(免|無)門票|門票免費|無票價|不收(取)?(任何)?費用|不收費|免收費|免購票|無須購票|不需(購票|門票)|票價\s*[:：]?\s*免費|均為免費|自由(參觀|進出|入園)/;
+  /免費(入場|參觀|入園|開放|進入)|無(入場|入園|參觀)費|(免|無)門票|門票免費|無票價|不收(取)?(任何)?費用|不收費|免收費|免購票|無須購票|不需(購票|門票)|票價\s*[:：]?\s*免費|均為免費|自由(參觀|進出|入園)/;
 /** 有這些字代表要付門票（即使同時寫了某些身分免費） */
 const PAID = /全票|票價\s*[:：]?\s*\$?\d|門票\s*(每人)?\s*\$?\d|入(園|場|廠)(費|券|票)\s*[:：]?\s*(NT)?\$?\d|每人\s*\$?\d+\s*元|^收費/;
 
@@ -60,6 +60,12 @@ export function detectFree(flag: unknown, feeInfo: string, description = ""): tr
     return FREE_ENTRY.test(fee) && !PAID.test(fee) ? true : undefined;
   }
   return FREE_ENTRY.test(description) && !PAID.test(description) && !/\d+\s*元/.test(description) ? true : undefined;
+}
+
+/** 門票說明明確寫了要付費（票價、全票、收費等） */
+export function detectPaid(feeInfo: string, free: boolean | undefined): true | undefined {
+  if (free) return undefined;
+  return PAID.test(feeInfo) || /票價|收費|\d+\s*元|\$\s*\d/.test(feeInfo) ? true : undefined;
 }
 
 /** 觀光署的分類是數字代碼，代碼表尚未取得前先不顯示數字，避免畫面出現「109」這種分類 */
@@ -107,12 +113,17 @@ export function findRecords(root: unknown, keyHint: string): Raw[] {
   return [];
 }
 
+function withPaid(p: Place): Place {
+  const paid = detectPaid(p.feeInfo ?? "", p.free);
+  return paid ? { ...p, paid } : p;
+}
+
 export function fromTourismEvent(r: Raw): Place | null {
   const lat = num(r.PositionLat);
   const lon = num(r.PositionLon);
   if (!isValidTaiwanCoord(lat, lon)) return null;
   const address = addressOf(r.PostalAddress);
-  return {
+  return withPaid({
     id: `te-${str(r.EventID)}`,
     source: "tourism-event",
     kind: "event",
@@ -129,7 +140,7 @@ export function fromTourismEvent(r: Raw): Place | null {
     feeInfo: str(r.FeeInfo).slice(0, 300) || undefined,
     image: first(r.Images, (x) => str((x as Raw)?.URL ?? x)) || undefined,
     url: str(r.WebsiteURL) || undefined,
-  };
+  });
 }
 
 export function fromTourismSpot(r: Raw): Place | null {
@@ -138,7 +149,7 @@ export function fromTourismSpot(r: Raw): Place | null {
   if (!isValidTaiwanCoord(lat, lon)) return null;
   const address = addressOf(r.PostalAddress);
   const visit = num(r.VisitDuration);
-  return {
+  return withPaid({
     id: `ts-${str(r.AttractionID)}`,
     source: "tourism-spot",
     kind: "spot",
@@ -155,7 +166,7 @@ export function fromTourismSpot(r: Raw): Place | null {
     image: first(r.Images, (x) => str((x as Raw)?.URL ?? x)) || undefined,
     url: str(r.WebsiteURL) || undefined,
     visitMinutes: Number.isFinite(visit) && visit > 0 ? visit : undefined,
-  };
+  });
 }
 
 /** 文化部藝文活動：一個活動可能有多個場次（showInfo），每個場次各自一筆 */
@@ -181,6 +192,7 @@ export function fromCultureEvent(r: Raw): Place[] {
       end: toIso(str(s.endTime)) ?? toIso(str(r.endDate)),
       categories: [cultureCategory(str(r.category))],
       free: str(s.onSales) === "N" ? true : undefined,
+      paid: str(s.onSales) === "Y" ? true : undefined,
       image: str(r.imageUrl ?? r.imageURL) || undefined,
       url: str(r.sourceWebPromote) || undefined,
     });
