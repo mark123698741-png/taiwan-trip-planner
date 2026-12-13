@@ -20,6 +20,8 @@ export interface Place {
   openHours?: string;
   categories: string[];
   free?: boolean;
+  /** 原始的門票／費用說明文字 */
+  feeInfo?: string;
   image?: string;
   url?: string;
   /** 建議停留分鐘數 */

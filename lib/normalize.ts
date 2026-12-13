@@ -104,6 +104,7 @@ export function fromTourismEvent(r: Raw): Place | null {
     end: str(r.EndDateTime) || undefined,
     categories: readableClasses(r.EventClasses),
     free: isFree(r.IsAccessibleForFree),
+    feeInfo: str(r.FeeInfo).slice(0, 300) || undefined,
     image: first(r.Images, (x) => str((x as Raw)?.URL ?? x)) || undefined,
     url: str(r.WebsiteURL) || undefined,
   };
@@ -128,6 +129,7 @@ export function fromTourismSpot(r: Raw): Place | null {
     openHours: openHoursOf(r),
     categories: readableClasses(r.AttractionClasses),
     free: isFree(r.IsAccessibleForFree),
+    feeInfo: str(r.FeeInfo).slice(0, 300) || undefined,
     image: first(r.Images, (x) => str((x as Raw)?.URL ?? x)) || undefined,
     url: str(r.WebsiteURL) || undefined,
     visitMinutes: Number.isFinite(visit) && visit > 0 ? visit : undefined,
