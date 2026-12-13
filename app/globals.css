@@ -54,6 +54,8 @@ main > .auto { display: none; }
 .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 8px 0; }
 .seg button, .aud button { padding: 8px 4px; }
 .seg button.on, .aud button.on { background: #7048e8; color: #fff; border-color: #7048e8; }
+.seg.fee { grid-template-columns: repeat(3, 1fr); }
+.aud-label { font-size: 13px; font-weight: 600; margin: 8px 0 4px; }
 .aud { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
 .aud button { display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 600; }
 .aud .ico { font-size: 20px; }

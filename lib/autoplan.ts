@@ -14,6 +14,15 @@ import { windowFor } from "./windows.ts";
 
 export type Duration = "morning" | "afternoon" | "evening" | "full";
 
+/** 費用：all 不限、free 只排確定免費、notPaid 免費＋未標示費用（避開明確要門票的） */
+export type FeeFilter = "all" | "free" | "notPaid";
+
+export const FEES: { value: FeeFilter; label: string }[] = [
+  { value: "all", label: "費用不限" },
+  { value: "notPaid", label: "免費＋未標示" },
+  { value: "free", label: "只排免費" },
+];
+
 export const DURATIONS: { value: Duration; label: string }[] = [
   { value: "morning", label: "上午半日" },
   { value: "afternoon", label: "下午半日" },
@@ -41,7 +50,35 @@ export interface Profile {
 
 const h = (hh: number, mm = 0) => hh * 60 + mm;
 
-export function profileFor(duration: Duration, audience: Audience): Profile {
+/**
+ * 多個客群同行（例如親子＋長者的三代同堂）：時段取交集、站數與交通距離取最保守的，
+ * 用餐時間取最長的，讓每個人都走得動。
+ */
+export function profileFor(duration: Duration, audience: Audience | Audience[]): Profile {
+  const list = Array.isArray(audience) ? audience : [audience];
+  if (!list.length) return profileFor(duration, "friends");
+  const ps = list.map((a) => singleProfile(duration, a));
+  const start = Math.max(...ps.map((x) => x.start));
+  const end = Math.min(...ps.map((x) => x.end));
+  const meals = ps
+    .flatMap((x) => x.meals)
+    .filter((m) => m.from < end)
+    .reduce<Meal[]>((acc, m) => {
+      const same = acc.find((x) => x.label === m.label);
+      if (!same) acc.push({ ...m });
+      else same.minutes = Math.max(same.minutes, m.minutes);
+      return acc;
+    }, []);
+  return {
+    start,
+    end,
+    maxStops: Math.min(...ps.map((x) => x.maxStops)),
+    hopLimit: Math.min(...ps.map((x) => x.hopLimit)),
+    meals,
+  };
+}
+
+function singleProfile(duration: Duration, audience: Audience): Profile {
   const elder = audience === "elder";
   const hopLimit = { family: 25, elder: 20, couple: 30, friends: 35 }[audience];
   const lunch: Meal = { label: "午餐", from: h(11, 30), to: h(13, 30), minutes: elder ? 75 : 60 };
@@ -83,7 +120,7 @@ export interface AutoStop {
 }
 
 export interface AutoPlan {
-  audience: Audience;
+  audiences: Audience[];
   duration: Duration;
   start: number;
   end: number;
@@ -234,7 +271,9 @@ export function visitWindow(p: Place, t: Set<Trait>, stay: number): { open: numb
 
 export function autoPlan(opts: {
   places: Place[];
-  audience: Audience;
+  /** 可以複選，例如親子＋長者同行 */
+  audiences: Audience[];
+  fee?: FeeFilter;
   duration: Duration;
   origin: [number, number];
   mode: TravelMode;
@@ -243,8 +282,9 @@ export function autoPlan(opts: {
   /** 不要排進來的地點（例如使用者剛換掉的） */
   exclude?: Set<string>;
 }): AutoPlan {
-  const { places, audience, duration, origin, mode, variant = 0, exclude } = opts;
-  const p = profileFor(duration, audience);
+  const { places, duration, origin, mode, variant = 0, exclude, fee = "all" } = opts;
+  const audiences: Audience[] = opts.audiences.length ? [...new Set(opts.audiences)] : ["friends"];
+  const p = profileFor(duration, audiences);
   const rand = rng(variant + 1);
   const evening = duration === "evening" || (duration === "full" && p.end > h(19));
 
@@ -252,13 +292,19 @@ export function autoPlan(opts: {
   const seenName = new Set<string>();
   for (const pl of places) {
     if (exclude?.has(pl.id)) continue;
+    if (fee === "free" && !pl.free) continue;
+    if (fee === "notPaid" && pl.paid) continue;
     // 「台南：XX觀光工廠」與「XX觀光工廠」視為同一個地點
     const key = pl.name.replace(/^[^：:]{2,4}[：:]/, "").replace(/\s/g, "");
     if (seenName.has(key)) continue;
     const traits = traitsOf(pl);
-    let fit = fitScore(pl, traits, audience);
-    if (fit == null || fit <= 1) continue;
-    const w = visitWindow(pl, traits, stayFor(pl, traits, audience));
+    // 每個客群都要能接受（任一個排除就不排），分數取平均，再參考最不適合的那一群
+    const fits = audiences.map((a) => fitScore(pl, traits, a));
+    if (fits.some((f) => f == null)) continue;
+    const nums = fits as number[];
+    let fit = nums.reduce((x, y) => x + y, 0) / nums.length + 0.3 * (Math.min(...nums) - Math.max(...nums));
+    if (fit <= 1) continue;
+    const w = visitWindow(pl, traits, Math.max(...audiences.map((a) => stayFor(pl, traits, a))));
     if (!w) continue;
     const { open, close, stay } = w;
     // 要能在今天的時段內完整待完
@@ -272,7 +318,7 @@ export function autoPlan(opts: {
   }
   cands.sort((a, b) => b.fit - a.fit);
 
-  const empty: AutoPlan = { audience, duration, start: p.start, end: p.end, stops: [], finish: p.start, totalTravel: 0, tips: [] };
+  const empty: AutoPlan = { audiences, duration, start: p.start, end: p.end, stops: [], finish: p.start, totalTravel: 0, tips: [] };
   if (!cands.length) return empty;
 
   // 第一站：分數高、離出發地不要太遠（一日遊超過一小時、半日超過半小時開始扣分）
@@ -332,14 +378,17 @@ export function autoPlan(opts: {
 
   if (sim.late > 0) return empty;
 
-  const tips = [...TIPS[audience]];
-  if (evening && audience !== "couple") tips.push("晚上的行程以夜市、夜景與有夜間開放的地點為主。");
+  const tips = audiences.flatMap((a) => TIPS[a]);
+  if (audiences.length > 1) tips.unshift("多個客群同行：只排大家都適合的地點，時間、站數與步行量以最需要照顧的人為準。");
+  if (fee === "free") tips.push("只排確定免費的地點；用餐、停車等費用另計。");
+  if (fee === "notPaid") tips.push("已避開寫明要門票的地點，但「未標示費用」的地點仍可能收費，可點地點看門票說明。");
+  if (evening && !audiences.includes("couple")) tips.push("晚上的行程以夜市、夜景與有夜間開放的地點為主。");
   return {
-    audience,
+    audiences,
     duration,
     start: p.start,
     end: p.end,
-    stops: order.map((c, i) => ({ place: c.place, reasons: reasonsFor(c.place, c.traits, audience), ...sim.stops[i] })),
+    stops: order.map((c, i) => ({ place: c.place, reasons: [...new Set(audiences.flatMap((a) => reasonsFor(c.place, c.traits, a)))].slice(0, 4), ...sim.stops[i] })),
     mealAfter: sim.mealAfter,
     finish: sim.finish,
     totalTravel: sim.travel,

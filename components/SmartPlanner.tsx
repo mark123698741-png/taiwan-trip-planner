@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { AUDIENCES, type Audience } from "@/lib/audience";
-import { autoPlan, DURATIONS, type AutoPlan, type Duration } from "@/lib/autoplan";
+import { autoPlan, DURATIONS, FEES, type AutoPlan, type Duration, type FeeFilter } from "@/lib/autoplan";
 import { fmt } from "@/lib/time";
 import type { Place, TravelMode } from "@/lib/types";
 
@@ -20,18 +20,26 @@ export default function SmartPlanner(props: {
 }) {
   const { places, origin, originLabel, mode, county, onApply, onSelect } = props;
   const [duration, setDuration] = useState<Duration>("full");
-  const [audience, setAudience] = useState<Audience>("family");
+  /** 可以複選，例如親子＋長者同行 */
+  const [audiences, setAudiences] = useState<Audience[]>(["family"]);
+  const [fee, setFee] = useState<FeeFilter>("all");
   const [variant, setVariant] = useState(0);
   const [exclude, setExclude] = useState<Set<string>>(new Set());
   const [result, setResult] = useState<AutoPlan | null>(null);
 
-  const run = (v: number, ex: Set<string>, d = duration, a = audience) => {
+  const run = (v: number, ex: Set<string>, d = duration, a = audiences, f = fee) => {
     setVariant(v);
     setExclude(ex);
-    setResult(autoPlan({ places, audience: a, duration: d, origin, mode, variant: v, exclude: ex }));
+    setResult(a.length ? autoPlan({ places, audiences: a, duration: d, origin, mode, variant: v, exclude: ex, fee: f }) : null);
   };
 
-  const hint = AUDIENCES.find((x) => x.value === audience)?.hint;
+  const toggle = (value: Audience) => {
+    const next = audiences.includes(value) ? audiences.filter((x) => x !== value) : [...audiences, value];
+    setAudiences(next);
+    if (result) run(0, new Set(), duration, next);
+  };
+
+  const hints = AUDIENCES.filter((x) => audiences.includes(x.value));
 
   return (
     <div className="smart">
@@ -47,23 +55,37 @@ export default function SmartPlanner(props: {
         ))}
       </div>
 
+      <p className="aud-label">同行的人（可複選）</p>
       <div className="aud">
         {AUDIENCES.map((a) => (
-          <button key={a.value} className={audience === a.value ? "on" : ""}
-            onClick={() => { setAudience(a.value); if (result) run(0, new Set(), duration, a.value); }}>
-            <span className="ico">{a.icon}</span>{a.label}
+          <button key={a.value} className={audiences.includes(a.value) ? "on" : ""} aria-pressed={audiences.includes(a.value)}
+            onClick={() => toggle(a.value)}>
+            <span className="ico">{a.icon}</span>{a.label}{audiences.includes(a.value) && " ✓"}
           </button>
         ))}
       </div>
-      {hint && <p className="muted">{hint}</p>}
+      <p className="muted">
+        可以複選（例如親子＋長者同行）。
+        {hints.length === 0 ? "請至少選一個客群。" : hints.map((x) => `${x.label}：${x.hint}`).join("；")}
+      </p>
 
-      <button className="primary" onClick={() => run(0, new Set())} disabled={!places.length}>
+      <p className="aud-label">費用</p>
+      <div className="seg fee">
+        {FEES.map((f) => (
+          <button key={f.value} className={fee === f.value ? "on" : ""}
+            onClick={() => { setFee(f.value); if (result) run(0, new Set(), duration, audiences, f.value); }}>
+            {f.label}
+          </button>
+        ))}
+      </div>
+
+      <button className="primary" onClick={() => run(0, new Set())} disabled={!places.length || !audiences.length}>
         {result ? "重新排一次" : "幫我排行程"}
       </button>
       {!places.length && <p className="muted">資料載入中，或這一天在{county}沒有資料。</p>}
 
       {result && result.stops.length === 0 && (
-        <p className="muted">找不到適合的地點，可以換個時段、客群或縣市試試。</p>
+        <p className="muted">找不到適合的地點，可以換個時段、客群、費用條件或縣市試試。</p>
       )}
 
       {result && result.stops.length > 0 && (
