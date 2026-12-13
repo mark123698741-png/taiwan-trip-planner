@@ -6,6 +6,8 @@ import { COUNTIES } from "@/lib/counties";
 import { getMatrix } from "@/lib/matrix";
 import { googleReviewsUrl, openExternal, reviewLabel, socialLinks } from "@/lib/links";
 import { optimize } from "@/lib/optimizer";
+import { toPlan, type AutoPlan } from "@/lib/autoplan";
+import SmartPlanner from "./SmartPlanner";
 import { nearbySpots, suggestForGaps, type GapSuggestion } from "@/lib/suggest";
 import { fmt, parseHHMM } from "@/lib/time";
 import type { Place, Plan, TravelMode } from "@/lib/types";
@@ -54,7 +56,7 @@ export default function Planner() {
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<Place | null>(null);
   /** 手機版底部分頁；桌機版三欄同時顯示，不受影響 */
-  const [pane, setPane] = useState<"list" | "map" | "trip">("list");
+  const [pane, setPane] = useState<"list" | "map" | "trip" | "auto">("list");
 
   // 載入資料
   useEffect(() => {
@@ -139,6 +141,27 @@ export default function Planner() {
     setTrip(result.order.map((id) => trip.find((t) => t.id === id)!));
     setBusy(false);
   }
+
+  /** 套用智慧排行程：換掉目前的行程，直接帶入排好的時間 */
+  const applyAuto = (a: AutoPlan) => {
+    setTrip(a.stops.map((s) => ({ id: s.place.id, stay: s.stay })));
+    setStartTime(fmt(a.start));
+    setPlan(toPlan(a));
+    setMatrixSource("直線距離估算（智慧排行程）");
+    setPane("trip");
+  };
+
+  const smart = (
+    <SmartPlanner
+      places={inCounty}
+      origin={origin}
+      originLabel={myLocation ? "目前位置" : `${county}中心`}
+      mode={mode}
+      county={county}
+      onApply={applyAuto}
+      onSelect={(p) => { setSelected(p); setPane("map"); }}
+    />
+  );
 
   const suggestions: GapSuggestion[] = useMemo(() => {
     if (!plan || !data) return [];
@@ -284,7 +307,13 @@ export default function Planner() {
           )}
         </div>
 
+        <aside className="auto">{smart}</aside>
+
         <aside className="trip">
+          <details className="smart-inline">
+            <summary>✨ 智慧排行程（選半日／一日、親子／長者／情侶）</summary>
+            {smart}
+          </details>
           <h2>我的行程</h2>
           <div className="row">
             <label>出發 <input type="time" value={startTime} onChange={(e) => { setStartTime(e.target.value); setPlan(null); }} /></label>
@@ -296,7 +325,13 @@ export default function Planner() {
             <span className="muted">起點：{myLocation ? "目前位置" : `${county}中心`}</span>
             <button className="link" onClick={locate}>使用我的位置</button>
           </div>
-          {trip.length === 0 && <p className="muted">從左邊清單加入活動或景點。</p>}
+          {trip.length === 0 && (
+            <p className="muted">
+              從左邊清單加入活動或景點，或用
+              <button className="link" onClick={() => setPane("auto")}>✨ 智慧排行程</button>
+              自動排一份。
+            </p>
+          )}
           <ol>
             {trip.map((t, i) => {
               const p = byId.get(t.id);
@@ -305,12 +340,16 @@ export default function Planner() {
               const [o, c] = windowFor(p);
               return (
                 <li key={t.id}>
+                  {s?.mealBefore && (
+                    <div className="meal">🍱 {fmt(s.mealBefore.start)}–{fmt(s.mealBefore.end)} {s.mealBefore.label}</div>
+                  )}
                   <div className="name">{p.name}</div>
                   {s ? (
                     <div className={`meta ${s.late ? "late" : ""}`}>
                       交通 {s.travelFromPrev} 分 → {fmt(s.start)}–{fmt(s.end)}
                       {s.wait > 0 && `（等 ${s.wait} 分）`}
                       {s.late > 0 && `（超過結束時間 ${s.late} 分）`}
+                      {s.mealHere && `．${s.mealHere}在這裡吃`}
                     </div>
                   ) : (
                     <div className="meta">開放 {fmt(o)}–{fmt(c)}</div>
@@ -326,6 +365,7 @@ export default function Planner() {
               );
             })}
           </ol>
+          {plan?.mealAfter && <div className="meal">🍱 {fmt(plan.mealAfter.start)}–{fmt(plan.mealAfter.end)} {plan.mealAfter.label}</div>}
           <button className="primary" disabled={!trip.length || busy} onClick={runOptimize}>
             {busy ? "計算中…" : "⚡ 優化行程順序"}
           </button>
@@ -359,6 +399,7 @@ export default function Planner() {
       <nav className="bottom-nav">
         <button className={pane === "list" ? "on" : ""} onClick={() => setPane("list")}>📋<span>找活動</span></button>
         <button className={pane === "map" ? "on" : ""} onClick={() => setPane("map")}>🗺️<span>地圖</span></button>
+        <button className={pane === "auto" ? "on" : ""} onClick={() => setPane("auto")}>✨<span>智慧排程</span></button>
         <button className={pane === "trip" ? "on" : ""} onClick={() => setPane("trip")}>
           🧭<span>我的行程{trip.length ? `（${trip.length}）` : ""}</span>
         </button>

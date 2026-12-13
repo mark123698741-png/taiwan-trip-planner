@@ -1,6 +1,7 @@
 # 全台活動行程規劃（Android App）
 
 選擇縣市與日期，查看當地活動與景點，加入「我的行程」後一鍵優化順序，並在行程空檔推薦順路景點。
+也可以用「✨ 智慧排行程」：選上午／下午半日、傍晚或一日遊，再選親子、長者同行、情侶約會或朋友出遊，自動排出建議行程（含午餐、晚餐時間）。
 以 Next.js 寫成，透過 Capacitor 打包成 Android APK，資料內建在 App 裡，離線也能瀏覽。
 
 所有串接都使用免費服務：
@@ -25,6 +26,7 @@ npm run dev           # http://localhost:3000
 ## 取得 APK
 
 每次推送到 main、或每日資料更新後，GitHub Actions 會自動打包 APK，放在 [Releases](../../releases)。
+在功能分支上手動執行「建置 Android APK」workflow，會發佈成 pre-release 試用版（不會成為最新版）。
 本機打包需要 Node 24、JDK 21 與 Android SDK：
 
 ```bash
@@ -49,6 +51,9 @@ lib/matrix.ts        交通時間矩陣（OpenRouteService 或估算）
 components/          Planner（主畫面）、MapView（地圖）
 lib/optimizer.ts     有時間窗的行程排序
 lib/suggest.ts       順路景點與附近景點建議
+lib/audience.ts      依名稱與簡介判斷景點特性（親子、無障礙、陡峭步道、夜景…）與客群適合度
+lib/autoplan.ts      智慧排行程（挑點、排時間、插入用餐）
+components/SmartPlanner.tsx  智慧排行程畫面
 lib/normalize.ts     各資料來源轉成統一格式、去重
 lib/windows.ts       活動／景點的開放時段
 scripts/import-data.ts  每日資料匯入
@@ -62,6 +67,7 @@ scripts/import-data.ts  每日資料匯入
 - 地圖上的路線目前畫直線連接，尚未畫出實際道路。
 - 地圖圖磚使用 OSM 官方伺服器，不允許大量使用；使用者變多時改用 OpenFreeMap 等免費圖磚。
 - 資料內建在 APK 中，要取得新資料需安裝新版 APK。
+- 智慧排行程的客群適合度是用景點名稱與簡介的關鍵字判斷（觀光署沒有提供無障礙、親子設施欄位），「提到無障礙」只代表簡介有寫，出發前仍建議確認。
 - 大眾運輸時間尚未支援（第二階段接 TDX）。
 
 資料授權：政府資料開放授權條款第 1 版。地圖 © OpenStreetMap 貢獻者。

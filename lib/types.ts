@@ -51,6 +51,10 @@ export interface ScheduledStop {
   /** 超過關門時間的分鐘數，0 代表準時 */
   late: number;
   travelFromPrev: number;
+  /** 智慧排行程：到這一站之前先用餐 */
+  mealBefore?: { label: string; start: number; end: number };
+  /** 智慧排行程：這一餐就在這一站吃（夜市、市場） */
+  mealHere?: string;
 }
 
 export interface Plan {
@@ -59,6 +63,8 @@ export interface Plan {
   totalTravel: number;
   finish: number;
   totalLate: number;
+  /** 智慧排行程：最後一站之後的用餐 */
+  mealAfter?: { label: string; start: number; end: number };
 }
 
 /** matrix[i][j] = 第 i 點到第 j 點的交通分鐘數；第 0 點是出發地 */
