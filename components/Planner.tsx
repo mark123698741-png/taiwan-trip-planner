@@ -6,6 +6,7 @@ import { COUNTIES } from "@/lib/counties";
 import { getMatrix } from "@/lib/matrix";
 import { googleReviewsUrl, openExternal, reviewLabel, socialLinks } from "@/lib/links";
 import { optimize } from "@/lib/optimizer";
+import { popularity, ratingLabel } from "@/lib/popular";
 import { toPlan, type AutoPlan } from "@/lib/autoplan";
 import SmartPlanner from "./SmartPlanner";
 import { nearbySpots, suggestForGaps, type GapSuggestion } from "@/lib/suggest";
@@ -103,6 +104,8 @@ export default function Planner() {
       (fee === "all" || (fee === "free" ? p.free : !p.paid)) &&
       (!query || p.name.includes(query) || p.address.includes(query)),
   );
+  // 美食依人氣排序（Google 評分 × 評論數），沒有評分的排後面
+  if (tab === "food") listed.sort((a, b) => popularity(b) - popularity(a));
 
   const center = COUNTIES.find((c) => c.name === county)?.center ?? COUNTIES[0].center;
   const origin = myLocation ?? center;
@@ -251,6 +254,7 @@ export default function Planner() {
                 <div className="name">{p.name}</div>
                 <div className="meta">
                   {p.kind === "event" ? `${p.start?.slice(0, 10) ?? ""} ～ ${p.end?.slice(0, 10) ?? ""}` : p.openHours ?? (p.kind === "food" ? "營業時間請洽店家" : "開放時間請洽官網")}
+                  {p.rating && <span className="tag star">{ratingLabel(p)}</span>}
                   {p.free && <span className="tag">免費</span>}
                   {p.paid && <span className="tag paid">需門票</span>}
                 </div>
@@ -272,6 +276,7 @@ export default function Planner() {
               <button className="close" onClick={() => setSelected(null)}>×</button>
               <h3>{selected.name}</h3>
               <p className="meta">{selected.address}</p>
+              {selected.rating && <p className="meta">Google 地圖評分 {ratingLabel(selected)} 則評論</p>}
               {selected.kind === "event" && <p className="meta">{selected.start?.replace("T", " ")} ～ {selected.end?.replace("T", " ")}</p>}
               {selected.openHours && <p className="meta">{selected.kind === "food" ? "營業時間" : "開放時間"}：{selected.openHours}</p>}
               {selected.kind !== "food" && (
@@ -427,7 +432,7 @@ export default function Planner() {
         </button>
       </nav>
       <footer className="muted">
-        資料來源：交通部觀光署觀光資訊資料庫、文化部藝文活動（政府資料開放授權條款第 1 版）．地圖 © OpenStreetMap 貢獻者
+        資料來源：交通部觀光署觀光資訊資料庫、文化部藝文活動（政府資料開放授權條款第 1 版）．美食評分來自 Google 地圖．地圖 © OpenStreetMap 貢獻者
       </footer>
     </div>
   );

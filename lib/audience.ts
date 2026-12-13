@@ -104,6 +104,8 @@ export function fitScore(p: Place, t: Set<Trait>, audience: Audience): number | 
   if (p.description.length > 80) s += 0.3;
   if (p.openHours) s += 0.3;
   if (p.free) s += 0.2;
+  // 美食之旅：Google 評分高、評論多的人氣店優先
+  if (audience === "foodie" && p.rating && p.ratingCount) s += Math.max(0, (p.rating - 3.5) * Math.log10(p.ratingCount));
   return s;
 }
 
@@ -136,6 +138,7 @@ export function reasonsFor(p: Place, t: Set<Trait>, audience: Audience): string[
     add(t.has("hiking"), "走走步道");
     add(t.has("nature"), "自然風景");
   }
+  add(!!p.rating && (p.rating >= 4.3 || (p.ratingCount ?? 0) >= 1000), `人氣 ⭐${p.rating?.toFixed(1)}`);
   if (audience === "foodie") {
     add(p.kind === "food" && !t.has("souvenir"), "在地美食");
     add(t.has("souvenir"), "伴手禮名店");

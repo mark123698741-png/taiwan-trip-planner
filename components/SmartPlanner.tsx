@@ -95,7 +95,7 @@ export default function SmartPlanner(props: {
 
   const tips = useMemo(() => {
     const t = new Set((groups ?? []).flatMap((g) => g.tips));
-    if (withFood) t.add("用餐地點從觀光署收錄的餐廳與附近夜市、市場挑選，營業時間請先確認；部分縣市收錄的餐廳較少。");
+    if (withFood) t.add("用餐地點優先挑附近的人氣店（Google 地圖評分高、評論多），其次是觀光署收錄的餐廳與夜市、市場；營業時間請先確認。");
     return [...t];
   }, [groups, withFood]);
 
@@ -115,6 +115,7 @@ export default function SmartPlanner(props: {
       {m.place ? (
         <>
           ：<a onClick={() => onSelect(m.place!)}>{m.place.name}</a>
+          {m.place.rating && ` ⭐${m.place.rating.toFixed(1)}`}
           {near && `（離上一站約 ${haversineKm([near.lat, near.lon], [m.place.lat, m.place.lon]).toFixed(1)} 公里）`}
           <button className="link swap" onClick={() => setMealVariant((v) => ({ ...v, [m.label]: (v[m.label] ?? 0) + 1 }))}>換一家</button>
         </>

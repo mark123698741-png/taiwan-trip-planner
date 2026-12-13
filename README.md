@@ -11,6 +11,7 @@
 | 活動 | 交通部觀光署「觀光資訊資料庫：活動」、文化部「藝文活動」開放資料 |
 | 景點 | 交通部觀光署「觀光資訊資料庫：景點」開放資料 |
 | 美食 | 交通部觀光署「觀光資訊資料庫：餐飲」開放資料 |
+| 人氣美食（選用） | Google Places API (New) Text Search：各縣市人氣小吃與餐廳的評分、評論數（設成 repo 的 `GOOGLE_PLACES_API_KEY` secret；每 7 天抓一次，約 290 次／月，在每月 1,000 次免費額度內） |
 | 地圖 | Leaflet + OpenStreetMap |
 | 交通時間 | OpenRouteService 免費金鑰（選填，設成 repo 的 `ORS_API_KEY` secret；沒填時用直線距離估算） |
 | 行程優化 | 自寫演算法（8 點以內窮舉，超過用最近鄰 + 2-opt + or-opt），考慮開放時段 |
@@ -54,6 +55,7 @@ lib/optimizer.ts     有時間窗的行程排序
 lib/suggest.ts       順路景點與附近景點建議
 lib/audience.ts      依名稱與簡介判斷景點特性（親子、無障礙、陡峭步道、夜景…）與客群適合度
 lib/autoplan.ts      智慧排行程（挑點、排時間、插入用餐）
+lib/popular.ts       Google 人氣美食（轉換、與觀光署餐飲合併、人氣排序）
 components/SmartPlanner.tsx  智慧排行程畫面
 lib/normalize.ts     各資料來源轉成統一格式、去重
 lib/windows.ts       活動／景點的開放時段

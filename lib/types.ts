@@ -1,6 +1,6 @@
 export type PlaceKind = "event" | "spot" | "food";
 
-export type PlaceSource = "tourism-event" | "culture-event" | "tourism-spot" | "tourism-food" | "sample";
+export type PlaceSource = "tourism-event" | "culture-event" | "tourism-spot" | "tourism-food" | "google-food" | "sample";
 
 /** 統一後的活動／景點格式，前端與行程引擎都只認這個格式。 */
 export interface Place {
@@ -26,6 +26,9 @@ export interface Place {
   feeInfo?: string;
   image?: string;
   url?: string;
+  /** Google 地圖評分（1–5）與評論數，美食用來排人氣 */
+  rating?: number;
+  ratingCount?: number;
   /** 建議停留分鐘數 */
   visitMinutes?: number;
 }

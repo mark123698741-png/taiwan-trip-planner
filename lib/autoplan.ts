@@ -555,7 +555,9 @@ export function pickMeal(opts: {
     if (start < w[0] - 15 || start + minutes > w[1]) continue;
     const km = haversineKm(near, [p.lat, p.lon]);
     if (km > 8) continue;
-    const s = estimateMinutes(near, [p.lat, p.lon], mode) - (p.image ? 3 : 0) - (p.kind === "food" ? 4 : 0) - (variant ? rand() * 15 : 0);
+    // 越近越好；人氣店（Google 評分高、評論多）可以多走幾分鐘
+    const pop = p.rating && p.ratingCount ? Math.max(0, (p.rating - 3.5) * Math.log10(p.ratingCount)) : 0;
+    const s = estimateMinutes(near, [p.lat, p.lon], mode) - pop * 5 - (p.image ? 3 : 0) - (p.kind === "food" ? 4 : 0) - (variant ? rand() * 15 : 0);
     scored.push({ p, s });
   }
   scored.sort((a, b) => a.s - b.s);
