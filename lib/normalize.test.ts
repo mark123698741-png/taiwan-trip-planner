@@ -73,3 +73,12 @@ test("景點：結構化開放時段、免費旗標、數字分類代碼不顯�
   assert.equal(p.free, true);
   assert.deepEqual(p.categories, []);
 });
+
+test("Google 評價連結：景點搜名稱，活動搜場地", async () => {
+  const { googleReviewsUrl } = await import("./links.ts");
+  const base = { source: "sample" as const, description: "", lat: 25, lon: 121.5, categories: [] };
+  const spot = googleReviewsUrl({ ...base, id: "s", kind: "spot", name: "龍山寺", county: "臺北市", address: "臺北市萬華區廣州街211號" });
+  assert.ok(decodeURIComponent(spot).endsWith("query=龍山寺 臺北市"));
+  const ev = googleReviewsUrl({ ...base, id: "e", kind: "event", name: "音樂會", county: "臺北市", address: "國家音樂廳．臺北市中正區中山南路21-1號" });
+  assert.ok(decodeURIComponent(ev).endsWith("query=國家音樂廳"));
+});

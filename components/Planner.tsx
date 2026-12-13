@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import { COUNTIES } from "@/lib/counties";
 import { getMatrix } from "@/lib/matrix";
+import { googleReviewsUrl, openExternal, reviewLabel } from "@/lib/links";
 import { optimize } from "@/lib/optimizer";
 import { nearbySpots, suggestForGaps, type GapSuggestion } from "@/lib/suggest";
 import { fmt, parseHHMM } from "@/lib/time";
@@ -220,6 +221,9 @@ export default function Planner() {
                   {p.kind === "event" ? `${p.start?.slice(0, 10) ?? ""} ～ ${p.end?.slice(0, 10) ?? ""}` : p.openHours ?? "開放時間請洽官網"}
                   {p.free && <span className="tag">免費</span>}
                 </div>
+                <button className="link review" onClick={(e) => { e.stopPropagation(); openExternal(googleReviewsUrl(p)); }}>
+                  {reviewLabel(p)}
+                </button>
                 <button disabled={inTrip(p.id)} onClick={(e) => { e.stopPropagation(); add(p); }}>
                   {inTrip(p.id) ? "已加入" : "＋ 加入行程"}
                 </button>
@@ -238,7 +242,10 @@ export default function Planner() {
               {selected.kind === "event" && <p className="meta">{selected.start?.replace("T", " ")} ～ {selected.end?.replace("T", " ")}</p>}
               {selected.openHours && <p className="meta">開放時間：{selected.openHours}</p>}
               <p>{selected.description}</p>
-              {selected.url && <p><a href={selected.url} target="_blank" rel="noreferrer">官方網站</a></p>}
+              <div className="row">
+                <button className="review-btn" onClick={() => openExternal(googleReviewsUrl(selected))}>{reviewLabel(selected)}</button>
+                {selected.url && <button onClick={() => openExternal(selected.url!)}>官方網站</button>}
+              </div>
               <button disabled={inTrip(selected.id)} onClick={() => add(selected)}>{inTrip(selected.id) ? "已加入" : "＋ 加入行程"}</button>
               {(() => {
                 const near = nearbySpots(selected, inCounty);

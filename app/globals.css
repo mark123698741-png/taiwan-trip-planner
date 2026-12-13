@@ -24,6 +24,8 @@ aside li.sel { background: #f3f0ff; }
 .list li { cursor: pointer; }
 .name { font-weight: 600; }
 .meta { font-size: 13px; color: #495057; margin: 2px 0 4px; }
+.review { display: block; font-size: 13px; margin: 2px 0 6px; }
+.review-btn { background: #fff9db; border-color: #fcc419; }
 .muted { color: #868e96; font-size: 13px; }
 .late { color: #e03131; }
 .tag { margin-left: 6px; font-size: 11px; background: #d3f9d8; padding: 1px 6px; border-radius: 8px; }
