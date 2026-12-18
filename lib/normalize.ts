@@ -169,6 +169,31 @@ export function fromTourismSpot(r: Raw): Place | null {
   });
 }
 
+/** 觀光署餐飲（全台美食）：欄位與景點相同的 v2.0 格式，名稱欄位是 RestaurantName */
+export function fromTourismRestaurant(r: Raw): Place | null {
+  const lat = num(r.PositionLat);
+  const lon = num(r.PositionLon);
+  if (!isValidTaiwanCoord(lat, lon)) return null;
+  const name = str(r.RestaurantName ?? r.Name);
+  if (!name) return null;
+  const address = addressOf(r.PostalAddress ?? r.Address);
+  return {
+    id: `tf-${str(r.RestaurantID ?? r.ID) || `${lat.toFixed(5)},${lon.toFixed(5)}`}`,
+    source: "tourism-food",
+    kind: "food",
+    name,
+    description: stripHtml(str(r.Description)).slice(0, 300),
+    county: normalizeCounty(str(r.LocatedCities ?? r.City)) || normalizeCounty(address),
+    address,
+    lat,
+    lon,
+    openHours: openHoursOf(r),
+    categories: readableClasses(r.RestaurantClasses ?? r.Class),
+    image: first(r.Images, (x) => str((x as Raw)?.URL ?? x)) || undefined,
+    url: str(r.WebsiteURL) || undefined,
+  };
+}
+
 /** 文化部藝文活動：一個活動可能有多個場次（showInfo），每個場次各自一筆 */
 export function fromCultureEvent(r: Raw): Place[] {
   const shows = Array.isArray(r.showInfo) ? (r.showInfo as Raw[]) : [];
