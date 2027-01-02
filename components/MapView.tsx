@@ -18,6 +18,7 @@ function icon(color: string, label = "") {
 const ICON = {
   event: icon("#e8590c"),
   spot: icon("#1c7ed6"),
+  food: icon("#f08c00"),
   origin: icon("#2b8a3e", "起"),
 };
 

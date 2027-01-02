@@ -70,10 +70,10 @@ export function suggestForGaps(opts: {
 }
 
 /** 某個地點附近的景點（給活動詳情頁「附近景點」用） */
-export function nearbySpots(center: Place, candidates: Place[], radiusKm = 3, limit = 6): Place[] {
+export function nearbySpots(center: Place, candidates: Place[], radiusKm = 3, limit = 6, kind: Place["kind"] = "spot"): Place[] {
   const c = coord(center);
   return candidates
-    .filter((p) => p.kind === "spot" && p.id !== center.id)
+    .filter((p) => p.kind === kind && p.id !== center.id)
     .map((p) => ({ p, d: haversineKm(c, coord(p)) }))
     .filter((x) => x.d <= radiusKm)
     .sort((x, y) => x.d - y.d)

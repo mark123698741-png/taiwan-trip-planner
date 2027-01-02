@@ -19,10 +19,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run import-data
+        env:
+          # 選用：Google Places API 金鑰，用來抓各縣市人氣小吃與餐廳的評分
+          GOOGLE_PLACES_API_KEY: ${{ secrets.GOOGLE_PLACES_API_KEY }}
       - name: 提交更新後的資料
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add public/data/places.json
+          [ -f public/data/popular-food.json ] && git add public/data/popular-food.json
           git diff --cached --quiet || git commit -m "chore: 更新活動與景點資料"
           git push

@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: build-apk
+  group: build-apk-${{ github.event_name == 'workflow_dispatch' && github.ref || 'main' }}
   cancel-in-progress: true
 
 jobs:
@@ -23,7 +23,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          # 手動從功能分支執行時打包該分支（試用版），其他情況一律打包 main
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || 'main' }}
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -59,8 +60,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.0.${{ github.run_number }}"
-          gh release create "$TAG" taiwan-trip-planner.apk \
-            --title "全台活動行程 $TAG" \
-            --notes "資料更新時間：$(node -e 'console.log(require("./public/data/places.json").updatedAt)')。下載 taiwan-trip-planner.apk 安裝到 Android 手機。" \
-            --latest
+          NOTES="資料更新時間：$(node -e 'console.log(require("./public/data/places.json").updatedAt)')。下載 taiwan-trip-planner.apk 安裝到 Android 手機。"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.ref }}" != "refs/heads/main" ]; then
+            # 功能分支的試用版：發成 pre-release，不會變成「最新版」
+            TAG="preview-v1.0.${{ github.run_number }}"
+            gh release create "$TAG" taiwan-trip-planner.apk \
+              --target "${{ github.sha }}" \
+              --title "試用版 $TAG（${{ github.ref_name }}）" \
+              --notes "功能分支 ${{ github.ref_name }} 的試用版，尚未合併。$NOTES" \
+              --prerelease
+          else
+            TAG="v1.0.${{ github.run_number }}"
+            gh release create "$TAG" taiwan-trip-planner.apk \
+              --title "全台活動行程 $TAG" \
+              --notes "$NOTES" \
+              --latest
+          fi
